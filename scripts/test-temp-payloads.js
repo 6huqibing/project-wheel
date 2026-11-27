@@ -285,36 +285,6 @@ test('a symlinked application temp directory is not traversed', (t) => {
   assert.equal(registry.has(file), true);
 });
 
-test('main clipboard fallback uses the safe drag reader instead of readFileSync', async (t) => {
-  const root = fixture(t);
-  const project = makeProject(path.join(root, 'projects'), 'safe-project');
-  const skillDir = path.join(project, 'skills', 'review');
-  const manifest = writeFile(path.join(skillDir, 'SKILL.md'), 'MAIN_SAFE_SKILL_TEXT');
-  const fsImpl = {
-    ...fs,
-    readFileSync(file, ...args) {
-      if (file === manifest) throw new Error('unsafe direct read must not be used');
-      return fs.readFileSync(file, ...args);
-    }
-  };
-  const main = await loadMain({ root, fsImpl });
-  const scanned = main.invoke('index:scan', { roots: [project] });
-  assert.equal(scanned.ok, true);
-  assert.equal(scanned.index.skills[0].rootReal, fs.realpathSync(project));
-  const policy = require('../lib/ipc-policy');
-  const trustedFrame = { url: pathToFileURL(path.join(ROOT, 'app', 'index.html')).href };
-  assert.equal(policy.isTrustedSender({ senderFrame: trustedFrame, sender: { mainFrame: trustedFrame } }), true);
-  assert.equal(policy.isTrustedSender(main.event), true);
-  assert.equal(policy.isAllowedDragPath(manifest, new Map(), scanned.index), true);
-  assert.equal(policy.readAllowedDragText(manifest, new Map(), scanned.index), 'MAIN_SAFE_SKILL_TEXT');
-
-  assert.equal(main.events.get('drag:start').length, 1);
-  main.emit('drag:start', manifest);
-
-  assert.deepEqual(main.clipboardWrites, ['MAIN_SAFE_SKILL_TEXT'], JSON.stringify(main.messages));
-  assert.equal(main.messages.some((entry) => entry.channel === 'native-drag' && entry.payload.file === manifest), true);
-});
-
 test('main startup and timer clean stale files, unref, and quit force-cleans', async (t) => {
   const root = fixture(t);
   const temp = path.join(root, 'app-temp', 'project-wheel-payloads');
@@ -421,12 +391,24 @@ test('autodiscovery skips stale configured roots and preserves the index when no
   assert.equal(result.index.projects[0].absPath, oldProject);
 });
 
-test('top dock uses a compact 220 pixel content height', async (t) => {
+test('payload rendering returns text without creating a drag file', async (t) => {
+  const root = fixture(t);
+  const project = makeProject(path.join(root, 'projects'), 'text-only');
+  const main = await loadMain({ root });
+  const scanned = main.invoke('index:scan', { roots: [project], maxDepth: 3 });
+  const payload = main.invoke('payload:render', { projectId: scanned.index.projects[0].id, fmt: 'brief' });
+  assert.equal(payload.ok, true);
+  assert.match(payload.text, /text-only/);
+  assert.equal(payload.tmpPath, '');
+  assert.equal(fs.existsSync(path.join(main.temp, 'project-wheel-payloads')), false);
+});
+
+test('top dock uses a compact 960 by 180 content area', async (t) => {
   const root = fixture(t);
   const main = await loadMain({ root });
 
   const result = main.invoke('window:set-dock', 'top');
 
   assert.equal(result.dock, 'top');
-  assert.deepEqual(main.windows[0].contentSize, { width: 1120, height: 220 });
+  assert.deepEqual(main.windows[0].contentSize, { width: 960, height: 180 });
 });

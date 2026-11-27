@@ -9,9 +9,6 @@ const INVOKE = new Set([
   'clipboard:write', 'temp:clean', 'folder:open', 'window:set-mode', 'window:set-dock',
   'window:set-drawer', 'app:pick-dir'
 ]);
-const SEND = new Set(['drag:start']);
-const EVENTS = new Set(['drag:started', 'drag:error']);
-
 contextBridge.exposeInMainWorld('wheelAPI', {
   isElectron: true,
   fmtDefault: 'brief',
@@ -35,14 +32,4 @@ contextBridge.exposeInMainWorld('wheelAPI', {
     }
     return ipcRenderer.invoke(channel, args);
   },
-  send(channel, args) {
-    if (!SEND.has(channel)) throw new Error(`未授权的 IPC 通道：${channel}`);
-    ipcRenderer.send(channel, args);
-  },
-  on(channel, callback) {
-    if (!EVENTS.has(channel) || typeof callback !== 'function') return () => {};
-    const listener = (_event, data) => callback(data);
-    ipcRenderer.on(channel, listener);
-    return () => ipcRenderer.removeListener(channel, listener);
-  }
 });

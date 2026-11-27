@@ -27,10 +27,12 @@ const SKILLS = [
 const state = {
   kind: 'project', selectedId: PROJECTS[0].id, query: '', projects: PROJECTS, skills: SKILLS,
   repos: [], imported: false, githubLoading: false, githubError: '', githubPage: 1,
-  githubTotal: 0, githubSeq: 0, githubController: null
+  githubTotal: 0, githubSeq: 0, githubController: null, githubSort: 'stars'
 };
 const GITHUB_PER_PAGE = 12;
 const GITHUB_MAX_RESULTS = 1000;
+const GITHUB_SORTS = new Set(['stars', 'updated']);
+const GITHUB_SORT_NAMES = { stars: 'Star 最多', updated: '最近更新' };
 const KIND_NAMES = { project: '项目', skill: '技能', github: 'GitHub 仓库' };
 const $ = (selector) => document.querySelector(selector);
 const currentItems = () => state.kind === 'project' ? state.projects : state.kind === 'skill' ? state.skills : state.repos;
@@ -80,7 +82,7 @@ async function searchGitHub(page = 1) {
   renderAll();
   try {
     const result = await PW.searchRepositories(query, {
-      page: state.githubPage, perPage: GITHUB_PER_PAGE, signal: controller.signal
+      page: state.githubPage, perPage: GITHUB_PER_PAGE, sort: state.githubSort, signal: controller.signal
     });
     if (seq !== state.githubSeq || state.kind !== 'github') return;
     state.repos = result.items;
@@ -120,13 +122,14 @@ function renderCatalog() {
   const hasError = isGitHub && !!state.githubError;
   $('#catalog-source').textContent = isGitHub ? 'GitHub 公共搜索' : state.imported ? '含本机导入' : '演示目录';
   $('#catalog-status').textContent = isGitHub
-    ? hasError ? '搜索失败 · 请重试' : state.githubLoading ? '正在搜索…' : query ? '找到 ' + state.githubTotal + ' 个仓库 · 按 Star 排序 · 最多 34 页' : '无需登录 · 不上传本地文件'
+    ? hasError ? '搜索失败 · 请重试' : state.githubLoading ? '正在搜索… · 按 ' + GITHUB_SORT_NAMES[state.githubSort] + ' 排序' : query ? '找到 ' + state.githubTotal + ' 个仓库 · 按 ' + GITHUB_SORT_NAMES[state.githubSort] + ' 排序 · 最多 34 页' : '无需登录 · 不上传本地文件'
     : state.imported ? '本机目录名已导入 · 文件内容未上传' : '本地演示数据 · 不上传文件内容';
   $('#github-feedback').hidden = !hasError;
   $('#github-feedback-text').textContent = state.githubError;
   const reachableTotal = Math.min(Math.max(0, state.githubTotal), GITHUB_MAX_RESULTS);
   const totalPages = Math.min(34, Math.max(1, Math.ceil(reachableTotal / GITHUB_PER_PAGE)));
   $('#github-pager').hidden = !isGitHub || !query || state.githubLoading || hasError;
+  $('#github-suggestions').hidden = !isGitHub || !!query || state.githubLoading || hasError;
   $('#github-prev').disabled = state.githubLoading || hasError || state.githubPage <= 1 || !state.repos.length;
   $('#github-next').disabled = state.githubLoading || hasError || !state.repos.length || state.githubPage >= totalPages;
   $('#github-page').textContent = query ? '第 ' + state.githubPage + ' / ' + totalPages + ' 页' : '第 0 页';
@@ -161,7 +164,7 @@ function renderWheel() {
     $('#center-glyph').innerHTML = state.kind === 'github' ? ICONS.github : '';
     $('#center-kind').textContent = state.kind === 'github' ? 'GITHUB' : 'EMPTY';
     $('#center-name').textContent = state.kind === 'github' ? '搜索公开项目' : '暂无内容';
-    $('#center-stack').textContent = state.kind === 'github' ? '免登录 · 按 Star 排序' : '';
+    $('#center-stack').textContent = state.kind === 'github' ? '免登录 · 按 ' + GITHUB_SORT_NAMES[state.githubSort] + ' 排序' : '';
   }
 }
 
@@ -231,6 +234,8 @@ function updateKindControls() {
   const isGitHub = state.kind === 'github';
   $('#search-input').placeholder = isGitHub ? '搜索 GitHub 仓库，按 Enter 搜索' : '搜索名称、用途或技术栈';
   $('#search-input').setAttribute('aria-label', isGitHub ? '搜索 GitHub 公开仓库' : '搜索项目或技能');
+  $('#github-sort-control').hidden = !isGitHub;
+  $('#github-sort').value = state.githubSort;
   $('#catalog-panel').setAttribute('aria-labelledby', 'tab-' + state.kind);
   document.querySelectorAll('.tab').forEach((tab) => {
     const active = tab.dataset.kind === state.kind;
@@ -337,6 +342,15 @@ $('#catalog-list').addEventListener('click', (event) => {
   const button = event.target.closest('[data-id]');
   if (button) selectItem(button.dataset.id);
 });
+$('#github-suggestions').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-suggestion]');
+  if (!button) return;
+  clearTimeout(searchTimer);
+  state.query = button.dataset.suggestion;
+  $('#search-input').value = state.query;
+  $('#search-input').focus();
+  searchGitHub(1);
+});
 $('#orbit-nodes').addEventListener('click', (event) => {
   const button = event.target.closest('[data-id]');
   if (button) selectItem(button.dataset.id);
@@ -371,6 +385,13 @@ $('#open-repo').addEventListener('click', openSelectedRepository);
 $('#github-prev').addEventListener('click', () => searchGitHub(state.githubPage - 1));
 $('#github-next').addEventListener('click', () => searchGitHub(state.githubPage + 1));
 $('#github-retry').addEventListener('click', () => searchGitHub(Math.max(1, state.githubPage)));
+$('#github-sort').addEventListener('change', (event) => {
+  clearTimeout(searchTimer);
+  const sort = event.target.value;
+  state.githubSort = GITHUB_SORTS.has(sort) ? sort : 'stars';
+  event.target.value = state.githubSort;
+  searchGitHub(1);
+});
 $('#github-search').addEventListener('click', () => { setKind('github'); $('#search-input').focus(); });
 $('#import-button').addEventListener('click', () => $('#folder-input').click());
 $('#folder-input').addEventListener('change', (event) => importFolder([...event.target.files]));

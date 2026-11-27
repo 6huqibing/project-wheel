@@ -8,8 +8,8 @@
   const state = PW.state = {
     index: null, config: null, engine: null, selectedId: null, payload: null,
     fmt: 'brief', theme: 'light', dock: 'right', drawer: 'expanded', viewMode: 'mini',
-    mode: 'electron', dragNotified: false, wheelKind: 'project',
-    github: { query: '', page: 1, totalCount: 0, items: [], selectedId: null, loading: false, error: '' },
+    mode: 'electron', wheelKind: 'project',
+    github: { query: '', sort: 'stars', page: 1, totalCount: 0, items: [], selectedId: null, loading: false, error: '' },
     localSearchSeq: 0, githubSearchSeq: 0, payloadSeq: 0
   };
   let searchTimer = null;
@@ -106,9 +106,11 @@
     const selected = g.items.find((item) => item.id === g.selectedId);
     const status = $('#github-status'), results = $('#github-results');
     if (!status || !results) return;
-    status.textContent = g.loading ? '正在搜索 GitHub…' : g.error ? g.error : g.query
-      ? '找到 ' + g.totalCount + ' 个公开仓库 · 按 Star 排序' : '输入关键词开始搜索。';
+    status.textContent = g.loading ? '正在实时搜索 GitHub…' : g.error ? g.error : g.query
+      ? '找到 ' + g.totalCount + ' 个公开仓库 · ' + (g.sort === 'updated' ? '最近更新' : 'Star 最多')
+      : '输入关键词开始实时搜索。';
     status.setAttribute('data-kind', g.error ? 'danger' : g.loading ? 'loading' : 'info');
+    $('#github-suggestions').hidden = !!g.query || g.loading || !!g.error;
     results.innerHTML = g.items.map((repo) => `
       <button class="repo-card ${repo.id === g.selectedId ? 'is-selected' : ''}" type="button" data-repo-id="${esc(repo.id)}">
         <span class="repo-heading"><strong>${esc(repo.fullName)}</strong>${repo.archived ? '<span class="repo-archived">已归档</span>' : ''}</span>
@@ -121,9 +123,10 @@
       renderGitHub();
     }));
     $('#github-open').disabled = !selected;
+    const reachableTotal = Math.min(g.totalCount, 1000);
     $('#github-prev').disabled = g.loading || g.page <= 1;
-    $('#github-next').disabled = g.loading || !g.items.length || g.page * 12 >= g.totalCount;
-    $('#github-page').textContent = '第 ' + (g.query ? g.page : 0) + ' 页';
+    $('#github-next').disabled = g.loading || !g.items.length || g.page * 12 >= reachableTotal;
+    $('#github-page').textContent = '第 ' + (g.query ? g.page : 0) + ' / ' + (g.query ? Math.max(1, Math.ceil(reachableTotal / 12)) : 0) + ' 页';
   }
   async function searchGitHub(query, page) {
     const text = String(query || '').trim();
@@ -140,7 +143,9 @@
     state.github.loading = true;
     renderGitHub();
     try {
-      const result = await PW.bridge.invoke('github:search', { query: text, page: nextPage });
+      const result = await PW.bridge.invoke('github:search', {
+        query: text, page: nextPage, sort: state.github.sort
+      });
       if (seq !== state.githubSearchSeq || state.wheelKind !== 'github') return;
       if (!result.ok) throw new Error(result.message);
       state.github.items = result.items || [];
@@ -237,8 +242,8 @@
       (state.index && state.index.demo ? ' · 演示数据' : '') +
       ' · 只读扫描写操作 ' + (s.writeOps || 0);
     $('#status-unverified').textContent = PW.bridge.isElectron
-      ? '跨应用拖拽在目标客户端的接收行为待实测'
-      : '降级模式：无系统级拖拽，仅剪贴板兜底';
+      ? '纯文本拖拽 · 同步剪贴板 · 不生成文件附件'
+      : '降级模式：仅剪贴板兜底';
   }
   let hoverTimer = null;
   function hideTooltip() {
@@ -272,12 +277,6 @@
     t.hidden = false;
     positionTooltip(x, y);
   }
-  function onGraphHover(node, x, y) {
-    clearTimeout(hoverTimer);
-    if (!node || node.kind !== 'project') { hideTooltip(); return; }
-    hoverTimer = setTimeout(() => showTooltipFor(node.id, x, y), 450);
-  }
-
   /** 自动发现：桌面模式限定范围只读探测；浏览器降级模式明确提示不可用。 */
   async function autoDiscover(silent) {
     if (!PW.bridge.isElectron) {
@@ -329,7 +328,6 @@
   async function selectProject(id) {
     state.selectedId = id;
     renderWheel();
-    PW.graph.setSelected(id);
     renderCard();
     await preparePayload();
   }
@@ -338,7 +336,6 @@
     if (state.wheelKind === 'skill') {
       state.selectedId = id;
       renderWheel();
-      PW.graph.setSelected(null);
       const s = lookupItem(id);
       if (s) PW.toast('技能：' + s.name + (s.description ? ' · ' + s.description : '') + '（可拖到对话窗口）');
       return;
@@ -348,26 +345,14 @@
   function renderAll() {
     state.selectedId = state.selectedId || (state.index.projects[0] || {}).id || null;
     renderWheel();
-    PW.graph.setData(state.index);
-    PW.graph.setSelected(state.selectedId);
     renderCard(); renderStatus();
   }
 
-  function onGraphNode(n) {
-    if (n.kind === 'project') { selectProject(n.id); return; }
-    const linked = (state.index.edges || []).filter((e) => e.toId === n.id)
-      .map((e) => state.index.projects.find((p) => p.id === e.fromId)).filter(Boolean);
-    $('#graph-side').innerHTML = '<strong>' + esc(n.label) + '</strong>' +
-      '<p>被以下项目引用（静态推断）</p><ul>' +
-      linked.map((p) => '<li>' + esc(p.name) + '</li>').join('') + '</ul>' +
-      (linked.length ? '' : '<p>暂无引用记录</p>');
-  }
   async function switchMode(mode) {
     try { await PW.bridge.invoke('window:set-mode', mode); }
     catch (e) { PW.toast(e.message, 'warn'); }
     state.viewMode = mode; applyMode(mode);
     applyDrawer(state.drawer);
-    if (mode === 'full') PW.graph.draw();
   }
   /** 放大：右栏 → 接近全屏的大面板（再点一次收回）；顶部横条 → 放大整个界面 */
   async function expandFull() {
@@ -433,8 +418,8 @@
         // 技能按「文件形态」拖出去：直接把 SKILL.md 交给 AI 端读取
         ev.dataTransfer.effectAllowed = 'copy';
         ev.dataTransfer.setData('text/plain', skillText(p));
-        PW.bridge.send('drag:start', p.manifestPath || p.absPath);
-        PW.toast('技能「' + p.name + '」已按文件拖拽（SKILL.md）；目标不接收就 Ctrl+V。');
+        PW.bridge.invoke('clipboard:write', skillText(p));
+        PW.toast('技能「' + p.name + '」已按文本拖拽，并同步到剪贴板。');
         return;
       }
       if (p.id !== state.selectedId) {
@@ -450,14 +435,24 @@
       }
       ev.dataTransfer.effectAllowed = 'copy';
       ev.dataTransfer.setData('text/plain', state.payload.text);
-      PW.bridge.send('drag:start', state.payload.tmpPath);
-      PW.toast('已在拖拽「' + p.name + '」；目标窗口没接住就用剪贴板兜底。');
+      PW.bridge.invoke('clipboard:write', state.payload.text);
+      PW.toast('已拖拽「' + p.name + '」的完整文本，并同步到剪贴板。');
     });
     $('#btn-autodiscover').addEventListener('click', () => autoDiscover(false));
     $('#tab-projects').addEventListener('click', () => switchWheel('project'));
     $('#tab-skills').addEventListener('click', () => switchWheel('skill'));
     $('#tab-github').addEventListener('click', () => switchWheel('github'));
     $('#github-back').addEventListener('click', () => switchWheel('project'));
+    $('#github-sort').addEventListener('change', (event) => {
+      state.github.sort = event.target.value;
+      searchGitHub(state.github.query, 1);
+    });
+    $('#github-suggestions').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-query]');
+      if (!button) return;
+      $('#search').value = button.dataset.query;
+      searchGitHub(button.dataset.query, 1);
+    });
     $('#github-prev').addEventListener('click', () => searchGitHub(state.github.query, state.github.page - 1));
     $('#github-next').addEventListener('click', () => searchGitHub(state.github.query, state.github.page + 1));
     $('#github-open').addEventListener('click', async () => {
@@ -470,9 +465,6 @@
     $('#btn-collapse').addEventListener('click', collapseToEdge);
     $('#btn-prev').addEventListener('click', () => PW.wheel.rotate(-1));
     $('#btn-next').addEventListener('click', () => PW.wheel.rotate(1));
-    $('#btn-zoom-in').addEventListener('click', () => PW.graph.zoom(1.2));
-    $('#btn-zoom-out').addEventListener('click', () => PW.graph.zoom(0.83));
-    $('#btn-reset').addEventListener('click', () => PW.graph.reset());
     $('#fmt-select').addEventListener('change', (e) => {
       state.fmt = e.target.value;
       PW.bridge.invoke('config:set', { fmt: state.fmt });
@@ -493,7 +485,6 @@
       applyTheme(state.theme);
       await PW.bridge.invoke('config:set', { theme: state.theme });
       $('#btn-theme').innerHTML = PW.icon(state.theme === 'light' ? 'ri-moon-line' : 'ri-sun-line', 20);
-      PW.graph.draw();
     });
     $('#btn-dock').addEventListener('click', async () => {
       state.dock = state.dock === 'top' ? 'right' : 'top';
@@ -638,11 +629,8 @@
       if (!p || !state.payload) { ev.preventDefault(); PW.toast('请先选择项目并等待卡片就绪', 'warn'); return; }
       ev.dataTransfer.effectAllowed = 'copy';
       ev.dataTransfer.setData('text/plain', state.payload.text);
-      PW.bridge.send('drag:start', state.payload.tmpPath);
-      if (!state.dragNotified) {
-        PW.toast('卡片含本机绝对路径，将随载荷发送。系统拖拽已启动；若目标未接收，请 Ctrl+V。');
-        state.dragNotified = true;
-      } else PW.toast('系统拖拽已启动；若目标窗口未接收，请用 Ctrl+V 粘贴。');
+      PW.bridge.invoke('clipboard:write', state.payload.text);
+      PW.toast('已拖拽完整文本，并同步到剪贴板；不会生成文件附件。');
     });
     $('#drag-handle').addEventListener('keydown', (ev) => {
       if (ev.key !== 'Enter' && ev.key !== ' ') return;
@@ -650,29 +638,26 @@
       if (state.payload) PW.bridge.invoke('clipboard:write', state.payload.text)
         .then(() => PW.toast('卡片已复制到剪贴板。'));
     });
-    PW.bridge.on('drag:started', (d) => PW.toast(d.note));
-    PW.bridge.on('drag:error', (d) => PW.toast('拖拽失败：' + d.reason + '；请使用剪贴板兜底。', 'danger'));
   }
 
   PW.selfTest = function () {
     const checks = {
       iconsMounted: !!document.querySelector('.pw-sprite symbol'),
-      domReady: ['#wheel', '#card', '#graph-canvas', '#search', '#drag-handle']
+      domReady: ['#wheel', '#card', '#search', '#drag-handle']
         .every((s) => !!$(s)),
       bridgeReady: !!PW.bridge,
       indexLoaded: !!(state.index && state.index.projects),
       themeTokens: !!getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
-      graphReady: !!PW.graph,
       wheelReady: !!PW.wheel,
       noEmojiInUi: !/[\u{1F300}-\u{1F9FF}]/u.test(document.body.innerText || ''),
       tooltipReady: !!$('#wheel-tooltip'),
       descReady: !!$('#desc-text') && !!$('#desc-kind'),
       tabsReady: !!$('#tab-projects') && !!$('#tab-skills') && !!$('#tab-github'),
       githubReady: !!$('#github-view') && !!$('#github-results') && !!$('#github-open') && !!$('#github-back'),
+      githubSortReady: !!$('#github-sort') && !!$('#github-suggestions'),
       projectActionsVisible: !!$('#project-actions') && !$('#project-actions').hidden &&
         ['#fmt-select', '#btn-copy', '#btn-folder', '#drag-handle']
           .every((s) => !!$(s) && getComputedStyle($(s)).display !== 'none'),
-      graphHidden: !!$('#graph-view') && $('#graph-view').hidden,
       autodiscoverReady: !!$('#btn-autodiscover'),
       purposeReady: !!$('#card-desc'),
       wheelNodesTagged: Array.from(document.querySelectorAll('.wheel-node'))
@@ -708,7 +693,6 @@
       if (rd.engine) state.engine = rd.engine;
       if (rd.ok === false) PW.toast(rd.message, 'danger');
       PW.wheel.init($('#wheel'), selectItem);
-      PW.graph.init($('#graph-canvas'), onGraphNode, onGraphHover);
       renderAll();
       bind();
       await preparePayload();

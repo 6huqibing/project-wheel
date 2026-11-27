@@ -309,6 +309,63 @@ test('realtime GitHub search aborts the previous request', () => {
   assert.equal(signals[1].aborted, false);
 });
 
+test('GitHub empty query exposes three accessible suggestions that search immediately', async () => {
+  const requests = [];
+  const app = loadApp(async (query, options) => {
+    requests.push({ query, sort: options.sort, page: options.page });
+    return { items: [repository()], totalCount: 1, page: options.page };
+  });
+  app.api.setKind('github');
+  input(app, '   ');
+  app.runTimers();
+  const suggestionGroup = app.document.querySelector('#github-suggestions');
+  const suggestions = [...suggestionGroup.querySelectorAll('[data-suggestion]')];
+  assert.deepEqual(suggestions.map((button) => button.textContent), ['markdown editor', 'AI agent', 'CLI tool']);
+  assert.equal(requests.length, 0);
+  const group = app.document.querySelector('#github-suggestions');
+  assert.ok(group);
+  assert.equal(group.hidden, false);
+  assert.equal(group.getAttribute('aria-label'), '搜索建议');
+  for (const button of suggestions) {
+    assert.equal(button.getAttribute('type'), 'button');
+    assert.equal(button.getAttribute('aria-label'), '搜索 ' + button.textContent);
+  }
+  suggestions[1].click();
+  assert.equal(app.document.querySelector('#search-input').value, 'AI agent');
+  assert.equal(app.api.state.query, 'AI agent');
+  assert.equal(app.api.state.githubPage, 1);
+  assert.equal(requests.length, 1);
+  assert.deepEqual(requests[0], { query: 'AI agent', sort: 'stars', page: 1 });
+  await new Promise((resolve) => setImmediate(resolve));
+});
+
+test('switching GitHub sort aborts the old search and requests page one with the selected sort', async () => {
+  const requests = [];
+  const app = loadApp((_query, options) => {
+    requests.push({ sort: options.sort, page: options.page, signal: options.signal });
+    return new Promise(() => {});
+  });
+  app.api.setKind('github');
+  input(app, 'agent');
+  app.api.searchGitHub(3);
+  const sort = app.document.querySelector('#github-sort');
+  assert.ok(sort, 'GitHub sort control must exist');
+  assert.equal(sort.getAttribute('aria-label'), 'GitHub 排序方式');
+  sort.value = 'updated';
+  sort.dispatchEvent({ type: 'change' });
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].page, 3);
+  assert.equal(requests[0].signal.aborted, true);
+  assert.deepEqual({ sort: requests[1].sort, page: requests[1].page }, { sort: 'updated', page: 1 });
+  assert.equal(requests[1].signal.aborted, false);
+  assert.match(app.document.querySelector('#catalog-status').textContent, /最近更新/);
+  assert.match(app.document.querySelector('#center-stack').textContent, /最近更新/);
+  sort.value = 'invalid-injected-value';
+  sort.dispatchEvent({ type: 'change' });
+  assert.deepEqual({ sort: requests[2].sort, page: requests[2].page }, { sort: 'stars', page: 1 });
+  assert.equal(sort.value, 'stars');
+});
+
 test('GitHub distinguishes blank loading rate-limit and zero-result states with retry', async () => {
   let calls = 0;
   let rejectSearch;

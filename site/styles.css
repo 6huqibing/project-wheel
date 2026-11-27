@@ -33,10 +33,10 @@ body {
   line-height: 1.6;
   overflow-x: hidden;
 }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { color: inherit; }
-button, a, input { -webkit-tap-highlight-color: transparent; }
-button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 4px; }
+button, a, input, select { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 4px; }
 a { color: inherit; text-decoration: none; }
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 [hidden] { display: none !important; }
@@ -103,6 +103,8 @@ h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .08em; }
 .search-box input { min-width: 0; width: 100%; border: 0; outline: 0; background: transparent; color: var(--site-fg); font-size: 12px; }
 .search-box input:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 2px; border-radius: 3px; }
 .search-box input::placeholder { color: var(--site-muted); }
+.github-sort-control { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -2px 0 14px; color: var(--site-muted); font-size: 11px; }
+.github-sort-control select { min-width: 0; max-width: 100%; height: 34px; padding: 0 28px 0 10px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--panel-strong); color: var(--site-fg); cursor: pointer; }
 kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: var(--site-muted); font: 10px monospace; }
 .catalog-list { display: flex; flex-direction: column; gap: 5px; height: 348px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .catalog-item { width: 100%; display: flex; align-items: center; gap: 11px; padding: 10px; border: 1px solid transparent; border-radius: calc(var(--site-radius) * .55); background: transparent; text-align: left; cursor: pointer; transition: background calc(180ms * var(--site-motion, 1)), border-color calc(180ms * var(--site-motion, 1)); }
@@ -116,6 +118,10 @@ kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: 
 .catalog-footer { display: flex; align-items: center; gap: 7px; padding-top: 15px; margin-top: 10px; border-top: 1px solid var(--line); color: var(--site-muted); font-size: 9px; }
 .status-dot { width: 5px; height: 5px; flex: 0 0 5px; border-radius: 50%; background: var(--site-accent); box-shadow: 0 0 0 4px var(--soft-accent); }
 .empty-state { padding: 28px 10px; color: var(--site-muted); text-align: center; font-size: 12px; }
+.github-suggestions { margin-top: 12px; color: var(--site-muted); font-size: 10px; }
+.suggestion-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.github-suggestions button { min-width: 0; max-width: 100%; min-height: 36px; padding: 6px 10px; overflow-wrap: anywhere; border: 1px solid var(--control-border); border-radius: 999px; background: transparent; color: var(--site-fg); font-size: 11px; cursor: pointer; }
+.github-suggestions button:hover { border-color: var(--site-accent); background: var(--soft-accent); color: var(--site-accent); }
 .github-feedback { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 10px; border: 1px solid var(--site-error); border-radius: 9px; background: color-mix(in srgb, var(--site-error) 8%, transparent); color: var(--site-error); font-size: 11px; }
 .github-feedback button { flex: 0 0 auto; min-height: 32px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: 7px; background: var(--panel-strong); color: var(--site-fg); cursor: pointer; }
 .github-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; color: var(--site-muted); font-size: 10px; }

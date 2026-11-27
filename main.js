@@ -3,19 +3,17 @@
  * Electron 主进程。
  * 只读契约：扫描只调用 lib/scanner 里的 read*；所有写操作仅限 userData 与 %TEMP%。
  */
-const { app, BrowserWindow, ipcMain, clipboard, shell, screen, nativeImage, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, clipboard, shell, screen, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
-const crypto = require('node:crypto');
 const { scanRoots } = require('./lib/scanner');
 const { discoverRoots } = require('./lib/discover');
 const { loadIndex, saveIndex, resolveEngine, search, emptyIndex, ERRORS } = require('./lib/store');
 const { collectFiles, validateManifest, renderPayload } = require('./lib/payload');
-const { dragIconDataURL } = require('./lib/icon');
 const { searchGitHub, GitHubError } = require('./lib/github');
 const { cleanTempPayloads } = require('./lib/temp-payloads');
-const { isTrustedSender, validateConfigPatch, isAllowedDragPath, readAllowedDragText,
-  isIndexedPath, isGitHubRepositoryUrl } = require('./lib/ipc-policy');
+const { isTrustedSender, validateConfigPatch, isIndexedPath,
+  isGitHubRepositoryUrl } = require('./lib/ipc-policy');
 
 const FMT_TO_TIER = Object.freeze({ brief: 1, standard: 2, full: 3 });
 const DEFAULT_FMT = 'brief';                 // 默认值只在此显式声明
@@ -78,7 +76,7 @@ function boundsFor(mode, dock, drawer) {
     const h = wa.height;                 // 全高：屏幕工作区从上到下
     return { x: wa.x + wa.width - w, y: wa.y, w, h };
   }
-  const w = 1120, h = 220;
+  const w = 960, h = 180;
   return { x: wa.x + Math.round((wa.width - w) / 2), y: wa.y + 8, w, h };
 }
 /** 右侧停靠时按「内容区宽度」定位，并用真实窗口宽度贴住屏幕右缘（Windows 会加不可见边框，直接算会溢出）。 */
@@ -238,6 +236,7 @@ handle('github:search', async (_e, args) => {
   try {
     const result = await searchGitHub(args && args.query, {
       page: args && args.page,
+      sort: args && args.sort,
       perPage: 12,
       signal: controller.signal
     });
@@ -264,19 +263,8 @@ handle('payload:render', (_e, args) => {
     ), { code: ERRORS.INDEX_STALE });
   }
   const rendered = renderPayload(project, tier, collectFiles(project, tier));
-  // 幂等：同一 (projectId, fmt, manifestSig) 复用同一个临时文件，不重复写盘
-  const key = crypto.createHash('sha1')
-    .update(`${project.id}|${fmt}|${project.manifestSig || project.lastScannedAt}`)
-    .digest('hex').slice(0, 16);
-  fs.mkdirSync(tempDir(), { recursive: true });
-  cleanTemp(false);
-  const tmpPath = path.join(tempDir(), `card-${key}.md`);
-  if (!tempRegistry.has(tmpPath) || !fs.existsSync(tmpPath)) {
-    fs.writeFileSync(tmpPath, rendered.text, 'utf8');
-  }
-  tempRegistry.set(tmpPath, Date.now() + TEMP_TTL_MS);
   return {
-    ok: true, fmt, tier, tmpPath, expiresAt: tempRegistry.get(tmpPath),
+    ok: true, fmt, tier, tmpPath: '', expiresAt: 0,
     text: rendered.text, tokenEstimate: rendered.tokenEstimate,
     totalChars: rendered.totalChars, truncated: rendered.truncated,
     truncatedReason: rendered.truncatedReason, truncatedFiles: rendered.truncatedFiles,
@@ -284,30 +272,6 @@ handle('payload:render', (_e, args) => {
   };
 });
 
-// 拖拽手势链：载荷已在前一步预生成，dragstart 只做一次同步 send，避免异步等待导致手势失效
-ipcMain.on('drag:start', (event, tmpPath) => {
-  if (!isTrustedSender(event)) return;
-  if (!isAllowedDragPath(tmpPath, tempRegistry, currentIndex()) || !fs.existsSync(tmpPath)) {
-    event.sender.send('drag:error', { reason: '拖拽文件不在本次索引或临时载荷白名单内' });
-    return;
-  }
-  try {
-    const icon = nativeImage.createFromDataURL(dragIconDataURL());
-    if (config.clipboardFallback) {
-      try {
-        const text = readAllowedDragText(tmpPath, tempRegistry, currentIndex());
-        if (text) clipboard.writeText(text);
-      } catch { /* 剪贴板不可用不阻断拖拽 */ }
-    }
-    event.sender.startDrag({ file: tmpPath, icon });
-    // startDrag 无返回值，不能断言目标窗口已接收；只声明「已启动」，并给出兜底路径
-    event.sender.send('drag:started', {
-      tmpPath, note: '系统拖拽已启动。目标窗口是否接收无法由本程序判定；卡片已同步复制到剪贴板，可直接 Ctrl+V。'
-    });
-  } catch (e) {
-    event.sender.send('drag:error', { reason: e.message, fallback: 'clipboard' });
-  }
-});
 handle('clipboard:write', (_e, text) => { clipboard.writeText(String(text || '')); return true; });
 handle('temp:clean', () => ({ removed: cleanTemp(true) }));
 handle('folder:open', (_e, target) => {

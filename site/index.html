@@ -67,7 +67,22 @@
             <input id="search-input" type="search" placeholder="搜索名称、用途或技术栈" autocomplete="off" aria-label="搜索项目或技能">
             <kbd>/</kbd>
           </label>
+          <div class="github-sort-control" id="github-sort-control" hidden>
+            <label for="github-sort">排序</label>
+            <select id="github-sort" aria-label="GitHub 排序方式">
+              <option value="stars">Star 最多</option>
+              <option value="updated">最近更新</option>
+            </select>
+          </div>
           <div class="catalog-list" id="catalog-list" role="listbox" aria-label="项目列表" aria-live="polite"></div>
+          <div class="github-suggestions" id="github-suggestions" role="group" aria-label="搜索建议" hidden>
+            <span>试试搜索</span>
+            <div class="suggestion-buttons">
+              <button type="button" data-suggestion="markdown editor" aria-label="搜索 markdown editor">markdown editor</button>
+              <button type="button" data-suggestion="AI agent" aria-label="搜索 AI agent">AI agent</button>
+              <button type="button" data-suggestion="CLI tool" aria-label="搜索 CLI tool">CLI tool</button>
+            </div>
+          </div>
           <div class="github-feedback" id="github-feedback" role="alert" hidden>
             <span id="github-feedback-text"></span>
             <button id="github-retry" type="button">重试</button>

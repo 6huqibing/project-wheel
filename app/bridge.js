@@ -221,16 +221,7 @@
         case 'app:pick-dir': { const idx = await pickDirectory(); return { ok: true, index: idx }; }
         default: throw unsupported(`浏览器模式未实现通道：${channel}`);
       }
-    },
-    send(channel, args) {
-      if (isElectron) { api.send(channel, args); return; }
-      if (channel === 'drag:start') {
-        const text = litePayloadCache ? litePayloadCache.text : '';
-        if (text) liteClipboard(text);
-        if (PW.toast) PW.toast('浏览器模式不支持系统级拖拽；卡片已复制到剪贴板，请在对话窗口按 Ctrl+V。', 'warn');
-      }
-    },
-    on(channel, cb) { return isElectron ? api.on(channel, cb) : () => {}; }
+    }
   };
 
   PW.bridge = bridge;

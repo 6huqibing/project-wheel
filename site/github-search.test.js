@@ -20,6 +20,37 @@ test('browser search rejects empty and oversized queries', async () => {
   await assert.rejects(searchRepositories('x'.repeat(101)), /1–100/);
 });
 
+test('browser search maps both UI sort choices to GitHub API values', async () => {
+  for (const [sort, expected] of [['stars', 'stars'], ['updated', 'updated']]) {
+    let requestedSort;
+    await searchRepositories('CLI tool', {
+      sort,
+      fetchImpl: async (url) => {
+        const request = new URL(String(url));
+        requestedSort = request.searchParams.get('sort');
+        assert.equal(request.searchParams.get('order'), 'desc');
+        assert.equal(request.searchParams.get('page'), '1');
+        return { ok: true, json: async () => ({ total_count: 1, items: [] }) };
+      }
+    });
+    assert.equal(requestedSort, expected);
+  }
+});
+
+test('browser search defaults to stars and rejects sorts outside the whitelist before fetching', async () => {
+  let calls = 0;
+  const fetchImpl = async (url) => {
+    calls++;
+    assert.equal(new URL(String(url)).searchParams.get('sort'), 'stars');
+    return { ok: true, json: async () => ({ total_count: 0, items: [] }) };
+  };
+  await searchRepositories('agent', { fetchImpl });
+  for (const sort of ['forks', 'created', '', null]) {
+    await assert.rejects(searchRepositories('agent', { sort, fetchImpl }), /排序/);
+  }
+  assert.equal(calls, 1);
+});
+
 test('browser search calls only the fixed public endpoint with sorting and pagination', async () => {
   let request;
   const result = await searchRepositories('markdown editor', {

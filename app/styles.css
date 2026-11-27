@@ -440,6 +440,18 @@ body[data-dock="top"] .desc-text { -webkit-line-clamp: 1; margin-top: 1px; }
 }
 .github-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .github-summary-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.github-sort {
+  min-height: 44px; padding: 0 8px; border: 1px solid var(--border); border-radius: 9px;
+  background: var(--surface); color: var(--text); font: inherit;
+}
+.github-sort:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.github-suggestions { display: flex; flex-wrap: wrap; gap: 6px; }
+.github-suggestions button {
+  min-height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface); color: var(--info); cursor: pointer;
+}
+.github-suggestions button:hover { border-color: var(--primary); background: var(--info-bg); }
+.github-suggestions button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .github-summary strong { font-size: 16px; }
 .github-summary p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
 .github-status {

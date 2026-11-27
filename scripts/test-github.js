@@ -65,6 +65,18 @@ test('searchGitHub calls only the fixed public search endpoint', async () => {
   assert.equal(result.items[0].id, 'octo/project-wheel');
 });
 
+test('searchGitHub supports updated sorting and rejects unknown sort values', async () => {
+  let request;
+  const fetchImpl = async (url) => {
+    request = String(url);
+    return { ok: true, status: 200, headers: new Headers(), json: async () => ({ items: [], total_count: 0 }) };
+  };
+  await searchGitHub('electron', { fetchImpl, sort: 'updated' });
+  assert.equal(new URL(request).searchParams.get('sort'), 'updated');
+  await assert.rejects(searchGitHub('electron', { fetchImpl, sort: 'forks' }),
+    (error) => error instanceof GitHubError && error.code === 'INVALID_SORT');
+});
+
 test('searchGitHub reports rate limits without retrying', async () => {
   let calls = 0;
   const fetchImpl = async () => {

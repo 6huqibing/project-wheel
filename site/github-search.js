@@ -5,6 +5,7 @@
   else root.PW = Object.assign(root.PW || {}, api);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   const ENDPOINT = 'https://api.github.com/search/repositories';
+  const SORTS = new Set(['stars', 'updated']);
 
   function normalizeRepository(repo) {
     const language = repo.language || '未标注';
@@ -31,11 +32,13 @@
   async function searchRepositories(query, options = {}) {
     const text = String(query || '').trim();
     if (!text || text.length > 100) throw new Error('搜索关键词需要为 1–100 个字符。');
+    const sort = options.sort === undefined ? 'stars' : options.sort;
+    if (!SORTS.has(sort)) throw new Error('排序方式无效，请选择 Star 最多或最近更新。');
     const page = Math.max(1, Math.min(Number(options.page) || 1, 34));
     const perPage = Math.max(1, Math.min(Number(options.perPage) || 12, 30));
     const url = new URL(ENDPOINT);
     url.searchParams.set('q', text);
-    url.searchParams.set('sort', 'stars');
+    url.searchParams.set('sort', sort);
     url.searchParams.set('order', 'desc');
     url.searchParams.set('page', String(page));
     url.searchParams.set('per_page', String(perPage));
@@ -58,7 +61,7 @@
     }
     const data = await response.json();
     return {
-      query: text, page, perPage, totalCount: data.total_count || 0,
+      query: text, sort, page, perPage, totalCount: data.total_count || 0,
       items: (Array.isArray(data.items) ? data.items : []).map(normalizeRepository)
     };
   }
