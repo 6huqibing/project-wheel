@@ -1,0 +1,14 @@
+项目轮盘（Project Wheel）
+
+本项目源代码采用 MIT License，完整条款见仓库根目录 LICENSE。
+
+第三方图标
+----------
+界面中的功能性图标来自 Remix Icon，遵循 Remix Icon License v1.0。
+许可原文见 LICENSES/Remix-Icon.txt。Remix Icon 图标仅作为界面组件使用，
+本项目的应用图标由项目作者原创，不使用 Remix Icon 作为品牌标识。
+
+第三方运行时
+------------
+Windows 安装包和便携版包含 Electron 及其依赖。Electron 采用 MIT License，
+其依赖保留各自许可证。相关许可证可在安装包目录的 LICENSES 中查看。

@@ -1,0 +1,49 @@
+/* 主题变量定义处：全项目唯一允许出现色值字面量的文件。
+   21 个 token 在 light / deep-blue 两侧 key 完全一致。组件样式只引用 var(--x)。 */
+:root {
+  --bg: #F4F7FB;
+  --surface: #FFFFFF;
+  --elevated: #FAFCFF;
+  --text: #1C2536;
+  --muted: #5B6B80;
+  --border: #D9E2EE;
+  --primary: #175CD6;
+  --accent: #0E9384;
+  --ring: #175CD6;
+  --info: #175CD6;
+  --info-bg: #E8F0FE;
+  --success: #067647;
+  --success-bg: #E7F6EC;
+  --warn: #B54708;
+  --warn-bg: #FEF4E6;
+  --danger: #B42318;
+  --danger-bg: #FEE9E7;
+  --node-project: #175CD6;
+  --node-skill: #0E9384;
+  --edge: #94A8C2;
+  --shadow: 0 8px 24px rgba(28, 37, 54, 0.12);
+}
+
+:root[data-theme="deep-blue"] {
+  --bg: #0B1220;
+  --surface: #111C2E;
+  --elevated: #17253C;
+  --text: #E6EDF7;
+  --muted: #98A9C0;
+  --border: #23395A;
+  --primary: #4E9BFF;
+  --accent: #34D3C0;
+  --ring: #6CB0FF;
+  --info: #6CB0FF;
+  --info-bg: #122A4A;
+  --success: #4ADE9B;
+  --success-bg: #0F2E26;
+  --warn: #FDB022;
+  --warn-bg: #2E2310;
+  --danger: #FF6B6B;
+  --danger-bg: #331717;
+  --node-project: #4E9BFF;
+  --node-skill: #34D3C0;
+  --edge: #3D5C86;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:;">
+<title>本地项目轮盘</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-mode="mini" data-dock="right" data-theme="light">
+<div id="app">
+
+  <!-- 按钮条：右侧竖栏时在顶部一行；顶部横条时变成最左边的竖排，不占横向高度 -->
+  <aside class="rail">
+    <div class="top-actions" role="toolbar" aria-label="顶部操作">
+      <button id="btn-expand" class="icon-btn" data-icon="ri-maximize-line" data-size="18" aria-label="放大整个界面" title="放大"></button>
+      <button id="btn-collapse" class="icon-btn" data-icon="ri-minimize-line" data-size="18" aria-label="收起贴边" title="收起"></button>
+      <button id="btn-dock" class="icon-btn" data-icon="ri-layout-grid-line" data-size="18" aria-label="切到顶部或切到右侧" title="切到顶部 / 切到右侧"></button>
+      <button id="btn-settings" class="icon-btn" data-icon="ri-settings-3-line" data-size="18" aria-label="打开设置" title="设置"></button>
+      <button id="btn-quit" class="icon-btn icon-quit" data-icon="ri-close-line" data-size="18" aria-label="关闭应用" title="关闭"></button>
+      <span id="dock-text" hidden></span>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="search-area">
+      <label class="search-box">
+        <span data-icon="ri-search-line" data-size="18"></span>
+        <input id="search" type="search" autocomplete="off" placeholder="搜索项目 / skill" aria-label="本地项目检索">
+      </label>
+      <div id="search-results" class="search-results" hidden></div>
+    </div>
+
+    <!-- 中间：齿轮轮盘（项目 / 技能 两档） -->
+    <main class="stage">
+      <div class="stage-tabs" role="tablist" aria-label="轮盘分类">
+        <button id="tab-projects" class="stage-tab is-active" role="tab" aria-selected="true">项目</button>
+        <button id="tab-skills" class="stage-tab" role="tab" aria-selected="false">技能</button>
+        <button id="tab-github" class="stage-tab" role="tab" aria-selected="false">GitHub</button>
+      </div>
+      <button id="btn-prev" class="icon-btn stage-arrow" data-icon="ri-arrow-left-line" data-size="18" aria-label="上一个项目" title="上一个"></button>
+      <div id="wheel" class="wheel" role="listbox" aria-label="项目齿轮轮盘"></div>
+      <button id="btn-next" class="icon-btn stage-arrow" data-icon="ri-arrow-right-line" data-size="18" aria-label="下一个项目" title="下一个"></button>
+    </main>
+
+    <section id="github-view" class="github-view" hidden aria-label="GitHub 公开仓库搜索">
+      <div class="github-summary">
+        <div><strong>发现值得借鉴的公开项目</strong><p>免登录搜索，按 Star 排序。只读取 GitHub 公开仓库信息，不上传本地文件。</p></div>
+        <button id="github-open" class="btn" disabled>打开选中仓库</button>
+      </div>
+      <div id="github-status" class="github-status">输入关键词，例如「markdown editor」或「AI agent」。</div>
+      <div id="github-results" class="github-results"></div>
+      <div class="github-pagination">
+        <button id="github-prev" class="btn" disabled>上一页</button>
+        <span id="github-page">第 0 页</span>
+        <button id="github-next" class="btn" disabled>下一页</button>
+      </div>
+    </section>
+
+    <!-- 常驻一句话说明：当前选中项是做什么用的 -->
+    <footer class="desc-bar" aria-live="polite">
+      <div class="desc-head">
+        <span id="desc-kind" class="desc-kind">项目</span>
+        <strong id="desc-name">未选择</strong>
+      </div>
+      <p id="desc-text" class="desc-text">选中一个项目或技能，这里用一句话说明它是做什么用的</p>
+    </footer>
+  </div>
+
+  <!-- 以下节点保留给逻辑与自检使用，但界面上不显示 -->
+  <div class="legacy" hidden aria-hidden="true">
+    <section id="card" class="card" aria-live="polite">
+      <div class="card-line">
+        <strong id="card-title">尚未选择项目</strong>
+        <span id="card-badges" class="badges"></span>
+        <select id="fmt-select" aria-label="载荷档位">
+          <option value="brief">卡片（路径 + 摘要）</option>
+          <option value="standard">卡片 + 关键文件正文</option>
+          <option value="full">全量源码快照</option>
+        </select>
+      </div>
+      <div id="card-path" class="path">在设置中添加本地项目根目录，然后重建索引。</div>
+      <div id="card-desc" class="purpose"></div>
+      <div id="card-meta" class="meta"></div>
+      <div id="card-health" class="health"></div>
+      <div id="card-payload" class="payload-status">载荷未生成</div>
+    </section>
+
+    <button id="btn-copy" class="icon-btn" data-icon="ri-file-copy-line" data-size="20" aria-label="复制项目卡片"></button>
+    <button id="btn-folder" class="icon-btn" data-icon="ri-folder-open-line" data-size="20" aria-label="打开项目所在文件夹"></button>
+    <button id="btn-graph" class="btn" data-icon="ri-database-2-line" data-size="16" aria-label="打开关系全图">关系全图</button>
+    <button id="btn-theme" class="icon-btn" data-icon="ri-moon-line" data-size="20" aria-label="切换主题"></button>
+    <button id="btn-drawer-close" class="icon-btn" data-icon="ri-arrow-right-line" data-size="20" aria-label="收起到屏幕右缘"></button>
+    <div id="drag-handle" class="drag-handle" draggable="true" role="button" tabindex="0" aria-label="把项目卡片拖到 AI 对话窗口">
+      <span data-icon="ri-drag-move-line" data-size="20"></span><span>拖到对话</span>
+    </div>
+
+    <footer class="status-bar">
+      <span id="status-mode"></span>
+      <span id="status-engine"></span>
+      <span id="status-index"></span>
+      <span id="status-unverified" class="warn-text"></span>
+    </footer>
+  </div>
+
+  <aside id="edge-handle" class="edge-handle" hidden aria-label="右侧悬浮标识">
+    <button id="btn-edge-expand" class="icon-btn" data-icon="ri-maximize-line" data-size="20" aria-label="放大整个界面（也可双击此处）" title="放大整个界面（双击此处亦可）"></button>
+    <span class="edge-label">项目轮盘</span>
+    <span class="edge-hint">双击放大</span>
+    <button id="btn-drawer-open" class="icon-btn" data-icon="ri-arrow-left-line" data-size="20" aria-label="从右侧拉出轮盘" title="点击或按住向左拖拽拉出"></button>
+    <button id="btn-quit-edge" class="icon-btn edge-quit" data-icon="ri-close-line" data-size="20" aria-label="关闭应用" title="关闭应用"></button>
+  </aside>
+
+  <main id="graph-view" class="graph-view">
+    <canvas id="graph-canvas" aria-label="项目与 skill 引用关系全图"></canvas>
+    <div class="graph-toolbar">
+      <button id="btn-zoom-in" class="icon-btn" data-icon="ri-add-line" data-size="20" aria-label="放大画布" title="放大"></button>
+      <button id="btn-zoom-out" class="icon-btn" data-icon="ri-subtract-line" data-size="20" aria-label="缩小画布" title="缩小"></button>
+      <button id="btn-reset" class="icon-btn" data-icon="ri-refresh-line" data-size="20" aria-label="重置视图" title="重置视图"></button>
+      <span id="graph-stats" class="graph-stats"></span>
+    </div>
+    <div class="graph-legend">
+      <span><i class="legend-dot legend-project"></i>项目</span>
+      <span><i class="legend-dot legend-skill"></i>skill</span>
+      <span><i class="legend-line"></i>引用关系</span>
+      <span id="graph-hint">点击 skill 可反查复用它的项目</span>
+    </div>
+    <aside id="graph-side" class="graph-side"></aside>
+  </main>
+
+  <section id="settings" class="settings" hidden>
+    <div class="settings-head">
+      <strong>设置</strong>
+      <button id="btn-settings-close" class="icon-btn" data-icon="ri-close-line" data-size="20" aria-label="关闭设置" title="关闭"></button>
+    </div>
+    <label class="field">
+      <span>扫描根目录（每行一个绝对路径，留空则不扫描）</span>
+      <textarea id="roots-input" rows="3" placeholder="例如：C:\Users\16607\WorkBuddy"></textarea>
+    </label>
+    <div class="field-row">
+      <button id="btn-autodiscover" class="btn"><span data-icon="ri-search-line" data-size="16"></span>自动发现项目</button>
+      <button id="btn-rebuild" class="btn"><span data-icon="ri-refresh-line" data-size="16"></span>重建索引（只读）</button>
+      <button id="btn-pick-dir" class="btn"><span data-icon="ri-folder-open-line" data-size="16"></span>选择文件夹</button>
+      <button id="btn-clean" class="btn"><span data-icon="ri-delete-bin-line" data-size="16"></span>清理临时载荷</button>
+    </div>
+    <div class="field-row">
+      <label class="check"><input id="chk-top" type="checkbox"> 窗口置顶</label>
+      <span id="engine-detail" class="hint"></span>
+    </div>
+    <div id="settings-note" class="hint"></div>
+  </section>
+
+  <div id="wheel-tooltip" class="wheel-tooltip" hidden role="tooltip"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="icons.js"></script>
+<script src="bridge.js"></script>
+<script src="wheel.js"></script>
+<script src="graph.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

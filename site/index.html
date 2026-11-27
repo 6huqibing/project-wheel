@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="项目轮盘网站版：快速浏览、搜索和整理项目与技能。">
+  <meta name="theme-color" content="#08111f">
+  <title>项目轮盘 · Project Wheel</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="项目轮盘首页">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span><strong>项目轮盘</strong><small>PROJECT WHEEL</small></span>
+    </a>
+    <nav class="header-actions" aria-label="主要操作">
+      <span class="version-pill">WEB BETA</span>
+      <button class="button button-ghost" id="github-search" type="button" title="免登录搜索 GitHub 公开仓库">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.18-3.37-1.18-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.53 2.36 1.09 2.94.83.09-.65.35-1.09.64-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03A9.6 9.6 0 0 1 12 6.82c.85 0 1.71.11 2.51.34 1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.94.36.31.68.92.68 1.85v2.59c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+        GitHub 搜索
+      </button>
+      <button class="button button-primary" id="import-button" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+        导入项目
+      </button>
+      <input id="folder-input" type="file" webkitdirectory multiple hidden>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div>
+        <p class="eyebrow"><span></span> YOUR PROJECTS, IN ORBIT</p>
+        <h1>让每一个项目，<br><em>都被快速找到。</em></h1>
+        <p class="intro-copy">把散落的项目与技能收进同一条轨道。选中、搜索、复制提示词，下一步直接开始。</p>
+      </div>
+      <div class="intro-stats" aria-label="目录统计">
+        <div><strong id="project-count">06</strong><span>项目</span></div>
+        <div><strong id="skill-count">06</strong><span>技能</span></div>
+        <div><strong id="relation-count">08</strong><span>关联</span></div>
+      </div>
+    </section>
+
+    <section class="workspace" aria-label="项目轮盘工作区">
+      <aside class="catalog-panel panel">
+        <div class="panel-heading">
+          <div><span class="section-index">01</span><h2>目录</h2></div>
+          <span class="muted-label" id="catalog-source">演示目录</span>
+        </div>
+        <div class="tabs" role="tablist" aria-label="内容类型">
+          <button class="tab is-active" type="button" role="tab" aria-selected="true" data-kind="project">项目</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-kind="skill">技能</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-kind="github">GitHub</button>
+        </div>
+        <label class="search-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <input id="search-input" type="search" placeholder="搜索名称、用途或技术栈" autocomplete="off" aria-label="搜索项目或技能">
+          <kbd>/</kbd>
+        </label>
+        <div class="catalog-list" id="catalog-list" role="listbox" aria-label="项目列表"></div>
+        <div id="github-pager" class="github-pager" hidden>
+          <button id="github-prev" type="button" disabled>上一页</button>
+          <span id="github-page">第 0 页</span>
+          <button id="github-next" type="button" disabled>下一页</button>
+        </div>
+        <div class="catalog-footer"><span class="status-dot"></span><span id="catalog-status">本地演示数据 · 不上传文件内容</span></div>
+      </aside>
+
+      <section class="wheel-panel panel" aria-label="齿轮轮盘">
+        <div class="wheel-topline"><span class="section-index">02</span><span id="wheel-caption">项目轨道</span><span class="orbit-key">SCROLL TO ROTATE</span></div>
+        <div class="wheel-stage" id="wheel-stage">
+          <div class="orbit orbit-outer" aria-hidden="true"></div>
+          <div class="orbit orbit-inner" aria-hidden="true"></div>
+          <div class="orbit-cross orbit-cross-x" aria-hidden="true"></div>
+          <div class="orbit-cross orbit-cross-y" aria-hidden="true"></div>
+          <div class="wheel-center" id="wheel-center">
+            <span class="center-glyph" id="center-glyph" aria-hidden="true"></span>
+            <small id="center-kind">PROJECT</small>
+            <strong id="center-name">项目轮盘</strong>
+            <span id="center-stack">Electron · JavaScript</span>
+          </div>
+          <div id="orbit-nodes"></div>
+        </div>
+        <div class="wheel-controls">
+          <button class="round-button" id="prev-button" type="button" aria-label="上一个">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+          </button>
+          <span><b id="wheel-position">01</b> / <span id="wheel-total">06</span></span>
+          <button class="round-button" id="next-button" type="button" aria-label="下一个">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+          </button>
+        </div>
+        <p class="wheel-hint">滚轮旋转 · 方向键切换 · 点击节点选中</p>
+      </section>
+
+      <aside class="detail-panel panel" aria-live="polite">
+        <div class="panel-heading">
+          <div><span class="section-index">03</span><h2>用途详情</h2></div>
+          <span class="detail-kind" id="detail-kind">项目</span>
+        </div>
+        <div class="detail-icon" id="detail-icon" aria-hidden="true"></div>
+        <h3 id="detail-name">项目轮盘</h3>
+        <p class="detail-description" id="detail-description"></p>
+        <div class="tag-list" id="detail-tags"></div>
+        <dl class="detail-meta">
+          <div><dt>来源</dt><dd id="detail-source">本项目</dd></div>
+          <div><dt>目录特征</dt><dd id="detail-markers">package.json · README.md</dd></div>
+          <div><dt>关联技能</dt><dd id="detail-skills">前端设计 · 测试验证</dd></div>
+        </dl>
+        <button class="button button-copy" id="copy-button" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+          复制项目提示词
+        </button>
+        <button class="button button-copy" id="open-repo" type="button" hidden>在 GitHub 打开仓库</button>
+        <p class="detail-note" id="detail-note">复制后可粘贴到 AI 对话，作为项目背景。</p>
+      </aside>
+    </section>
+
+    <section class="roadmap-strip" aria-label="后续计划">
+      <div><span class="roadmap-label">PUBLIC</span><strong>GitHub 免登录搜索</strong><p>搜索词只发送给 GitHub，本地目录与文件内容不会上传。</p></div>
+      <div class="roadmap-line" aria-hidden="true"></div>
+      <div><span class="roadmap-label">LOCAL</span><strong>桌面项目联动</strong><p>网站负责浏览与检索，桌面端继续读取本机文件。</p></div>
+      <div class="roadmap-line" aria-hidden="true"></div>
+      <div><span class="roadmap-label">PRIVACY</span><strong>文件只留在本机</strong><p>当前导入仅解析目录名，不上传文件内容。</p></div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><span>项目轮盘 · 让灵感有迹可循</span><span>2026 WEB EDITION</span></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="wheel-window.js"></script>
+  <script src="github-search.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
