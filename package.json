@@ -9,10 +9,13 @@
     "test": "node --test scripts/test-*.js site/*.test.js",
     "check": "node scripts/check-syntax.js && node scripts/selftest.js && node scripts/gate.js",
     "smoke": "electron --selftest .",
+    "smoke:ci": "electron --no-sandbox --selftest .",
     "icon": "node scripts/generate-icon.js",
     "dist": "electron-builder --win portable nsis",
     "dist:portable": "electron-builder --win portable",
-    "dist:setup": "electron-builder --win nsis"
+    "dist:setup": "electron-builder --win nsis",
+    "dist:mac": "electron-builder --mac dmg zip",
+    "dist:linux": "electron-builder --linux AppImage zip"
   },
   "author": "小冰",
   "license": "MIT",
@@ -20,6 +23,30 @@
     "electron": "45.3.2",
     "electron-builder": "26.18.0",
     "remixicon": "4.9.1"
+  },
+  "overrides": {
+    "@electron/universal": {
+      "minimatch": "11.0.1",
+      "dir-compare": {
+        "minimatch": "3.1.5"
+      }
+    },
+    "app-builder-lib": {
+      "minimatch": "11.0.1",
+      "@electron/asar": {
+        "minimatch": "3.1.5",
+        "glob": {
+          "minimatch": "3.1.5"
+        }
+      },
+      "ejs": {
+        "jake": {
+          "filelist": {
+            "minimatch": "5.1.9"
+          }
+        }
+      }
+    }
   },
   "build": {
     "appId": "com.6huqibing.projectwheel",
@@ -49,10 +76,29 @@
         "nsis"
       ]
     },
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.utilities",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "artifactName": "${productName}-${version}-${arch}-mac.${ext}"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Utility",
+      "target": [
+        "AppImage",
+        "zip"
+      ],
+      "artifactName": "${productName}-${version}-${arch}-linux.${ext}"
+    },
     "portable": {
       "artifactName": "${productName}-${version}-${arch}-portable.${ext}"
     },
     "nsis": {
+      "artifactName": "${productName}-${version}-${arch}-setup.${ext}",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,

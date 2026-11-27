@@ -38,6 +38,42 @@ test('browser search calls only the fixed public endpoint with sorting and pagin
   assert.equal(result.totalCount, 30);
 });
 
+test('browser search trims queries and preserves totalCount for the 1000-result UI cap', async () => {
+  let request;
+  const result = await searchRepositories('  markdown editor  ', {
+    fetchImpl: async (url) => {
+      request = String(url);
+      return { ok: true, json: async () => ({ total_count: 2345, items: [] }) };
+    }
+  });
+  assert.equal(new URL(request).searchParams.get('q'), 'markdown editor');
+  assert.equal(result.totalCount, 2345);
+});
+
+test('browser search never requests a page beyond GitHub search page 34', async () => {
+  let requestedPage;
+  await searchRepositories('agent', {
+    page: 99,
+    fetchImpl: async (url) => {
+      requestedPage = new URL(String(url)).searchParams.get('page');
+      return { ok: true, json: async () => ({ total_count: 2000, items: [] }) };
+    }
+  });
+  assert.equal(requestedPage, '34');
+});
+
+test('browser search distinguishes service errors from rate limits', async () => {
+  await assert.rejects(searchRepositories('agent', {
+    fetchImpl: async () => ({ ok: false, status: 500, headers: { get: () => '49' } })
+  }), /HTTP 500/);
+});
+
+test('browser search preserves abort errors for realtime cancellation', async () => {
+  await assert.rejects(searchRepositories('agent', {
+    fetchImpl: async () => { throw new DOMException('aborted', 'AbortError'); }
+  }), (error) => error.name === 'AbortError');
+});
+
 test('browser search reports rate limits without retrying', async () => {
   let calls = 0;
   await assert.rejects(searchRepositories('agent', {

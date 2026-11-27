@@ -5,7 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="项目轮盘网站版：快速浏览、搜索和整理项目与技能。">
   <meta name="theme-color" content="#08111f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="项目轮盘">
   <title>项目轮盘 · Project Wheel</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png" sizes="192x192">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -51,22 +57,28 @@
           <span class="muted-label" id="catalog-source">演示目录</span>
         </div>
         <div class="tabs" role="tablist" aria-label="内容类型">
-          <button class="tab is-active" type="button" role="tab" aria-selected="true" data-kind="project">项目</button>
-          <button class="tab" type="button" role="tab" aria-selected="false" data-kind="skill">技能</button>
-          <button class="tab" type="button" role="tab" aria-selected="false" data-kind="github">GitHub</button>
+          <button class="tab is-active" id="tab-project" type="button" role="tab" aria-selected="true" aria-controls="catalog-panel" tabindex="0" data-kind="project">项目</button>
+          <button class="tab" id="tab-skill" type="button" role="tab" aria-selected="false" aria-controls="catalog-panel" tabindex="-1" data-kind="skill">技能</button>
+          <button class="tab" id="tab-github" type="button" role="tab" aria-selected="false" aria-controls="catalog-panel" tabindex="-1" data-kind="github">GitHub</button>
         </div>
-        <label class="search-box">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-          <input id="search-input" type="search" placeholder="搜索名称、用途或技术栈" autocomplete="off" aria-label="搜索项目或技能">
-          <kbd>/</kbd>
-        </label>
-        <div class="catalog-list" id="catalog-list" role="listbox" aria-label="项目列表"></div>
-        <div id="github-pager" class="github-pager" hidden>
-          <button id="github-prev" type="button" disabled>上一页</button>
-          <span id="github-page">第 0 页</span>
-          <button id="github-next" type="button" disabled>下一页</button>
+        <div id="catalog-panel" role="tabpanel" aria-labelledby="tab-project">
+          <label class="search-box">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <input id="search-input" type="search" placeholder="搜索名称、用途或技术栈" autocomplete="off" aria-label="搜索项目或技能">
+            <kbd>/</kbd>
+          </label>
+          <div class="catalog-list" id="catalog-list" role="listbox" aria-label="项目列表" aria-live="polite"></div>
+          <div class="github-feedback" id="github-feedback" role="alert" hidden>
+            <span id="github-feedback-text"></span>
+            <button id="github-retry" type="button">重试</button>
+          </div>
+          <div id="github-pager" class="github-pager" hidden>
+            <button id="github-prev" type="button" disabled>上一页</button>
+            <span id="github-page">第 0 页</span>
+            <button id="github-next" type="button" disabled>下一页</button>
+          </div>
+          <div class="catalog-footer"><span class="status-dot"></span><span id="catalog-status">本地演示数据 · 不上传文件内容</span></div>
         </div>
-        <div class="catalog-footer"><span class="status-dot"></span><span id="catalog-status">本地演示数据 · 不上传文件内容</span></div>
       </aside>
 
       <section class="wheel-panel panel" aria-label="齿轮轮盘">
@@ -119,7 +131,7 @@
       </aside>
     </section>
 
-    <section class="roadmap-strip" aria-label="后续计划">
+    <section class="roadmap-strip" aria-label="当前能力">
       <div><span class="roadmap-label">PUBLIC</span><strong>GitHub 免登录搜索</strong><p>搜索词只发送给 GitHub，本地目录与文件内容不会上传。</p></div>
       <div class="roadmap-line" aria-hidden="true"></div>
       <div><span class="roadmap-label">LOCAL</span><strong>桌面项目联动</strong><p>网站负责浏览与检索，桌面端继续读取本机文件。</p></div>
@@ -133,5 +145,14 @@
   <script src="wheel-window.js"></script>
   <script src="github-search.js"></script>
   <script src="app.js"></script>
+  <script>
+    (() => {
+      const supportedLocation = location.protocol === 'https:' || location.hostname === 'localhost';
+      if (!supportedLocation || !('serviceWorker' in navigator)) return;
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+      }, { once: true });
+    })();
+  </script>
 </body>
 </html>

@@ -12,6 +12,7 @@
     github: { query: '', page: 1, totalCount: 0, items: [], selectedId: null, loading: false, error: '' },
     localSearchSeq: 0, githubSearchSeq: 0, payloadSeq: 0
   };
+  let searchTimer = null;
 
   PW.toast = function (msg, kind) {
     const el = $('#toast');
@@ -66,6 +67,18 @@
       (it.kind === 'skill' ? '技能包：拖到对话窗口，让 AI 直接按这个技能执行。'
         : '没写用途说明，建议在 README 首段补一句它是做什么的。');
   }
+  function renderProjectActions() {
+    const section = $('#project-actions');
+    if (!section) return;
+    const show = state.wheelKind === 'project';
+    const project = show ? current() : null;
+    section.hidden = !show;
+    $('#fmt-select').disabled = !project;
+    $('#btn-copy').disabled = !project || !state.payload;
+    $('#btn-folder').disabled = !project;
+    $('#drag-handle').classList.toggle('is-ready', !!project && !!state.payload);
+    $('#drag-handle').setAttribute('aria-disabled', !project || !state.payload ? 'true' : 'false');
+  }
   function markTabs() {
     const tabs = [['#tab-projects', 'project'], ['#tab-skills', 'skill'], ['#tab-github', 'github']];
     for (const [selector, kind] of tabs) {
@@ -83,6 +96,7 @@
     if (!items.some((i) => i.id === state.selectedId)) state.selectedId = (items[0] || {}).id || null;
     PW.wheel.render(items, state.selectedId);
     renderDesc();
+    renderProjectActions();
   }
   function compactNumber(value) {
     return new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 }).format(value || 0);
@@ -146,12 +160,14 @@
       PW.toast('GitHub 免登录搜索需要桌面版；网页版可访问已发布的站点。', 'warn');
       return;
     }
+    clearTimeout(searchTimer);
     state.wheelKind = kind;
     ++state.localSearchSeq;
     ++state.githubSearchSeq;
     state.github.loading = false;
     document.body.setAttribute('data-wheel-kind', kind);
     const isGitHub = kind === 'github';
+    renderProjectActions();
     $('.stage').hidden = isGitHub;
     $('.desc-bar').hidden = isGitHub;
     $('#github-view').hidden = !isGitHub;
@@ -293,7 +309,7 @@
     if (!p) return;
     const seq = ++state.payloadSeq;
     state.payload = null;
-    $('#drag-handle').classList.remove('is-ready');
+    renderProjectActions();
     $('#card-payload').textContent = '正在生成卡片…';
     try {
       const r = await PW.bridge.invoke('payload:render', { projectId: p.id, fmt: state.fmt });
@@ -301,11 +317,11 @@
       state.payload = r;
       $('#card-payload').textContent = '卡片就绪 · 档位 ' + r.fmt + ' · 约 ' + r.tokenEstimate +
         ' tokens' + (r.truncated ? ' · 已截断（' + r.truncatedReason + '）' : ' · 无截断');
-      $('#drag-handle').classList.add('is-ready');
+      renderProjectActions();
     } catch (e) {
       if (seq !== state.payloadSeq) return;
       state.payload = null;
-      $('#drag-handle').classList.remove('is-ready');
+      renderProjectActions();
       $('#card-payload').textContent = '载荷不可用：' + e.message;
       PW.toast(e.message, 'warn');
     }
@@ -433,7 +449,7 @@
         return;
       }
       ev.dataTransfer.effectAllowed = 'copy';
-      ev.dataTransfer.setData('text/plain', state.payload.text.slice(0, 2000));
+      ev.dataTransfer.setData('text/plain', state.payload.text);
       PW.bridge.send('drag:start', state.payload.tmpPath);
       PW.toast('已在拖拽「' + p.name + '」；目标窗口没接住就用剪贴板兜底。');
     });
@@ -441,6 +457,7 @@
     $('#tab-projects').addEventListener('click', () => switchWheel('project'));
     $('#tab-skills').addEventListener('click', () => switchWheel('skill'));
     $('#tab-github').addEventListener('click', () => switchWheel('github'));
+    $('#github-back').addEventListener('click', () => switchWheel('project'));
     $('#github-prev').addEventListener('click', () => searchGitHub(state.github.query, state.github.page - 1));
     $('#github-next').addEventListener('click', () => searchGitHub(state.github.query, state.github.page + 1));
     $('#github-open').addEventListener('click', async () => {
@@ -451,7 +468,6 @@
     });
     $('#btn-expand').addEventListener('click', expandFull);
     $('#btn-collapse').addEventListener('click', collapseToEdge);
-    $('#btn-graph').addEventListener('click', () => switchMode('full'));
     $('#btn-prev').addEventListener('click', () => PW.wheel.rotate(-1));
     $('#btn-next').addEventListener('click', () => PW.wheel.rotate(1));
     $('#btn-zoom-in').addEventListener('click', () => PW.graph.zoom(1.2));
@@ -488,7 +504,7 @@
       if (!PW.bridge.isElectron && state.dock === 'right') state.drawer = 'expanded';
       applyDrawer(state.drawer);
       $('#dock-text').textContent = state.dock === 'top' ? '切到右侧' : '切到顶部';
-      PW.wheel.render(state.index.projects, state.selectedId);
+      renderWheel();
       renderStatus();
       PW.toast(state.dock === 'right'
         ? (PW.bridge.isElectron
@@ -497,7 +513,6 @@
         : '已切回屏幕顶部横条。');
     });
     $('#btn-drawer-open').addEventListener('click', () => setDrawer('expanded'));
-    $('#btn-drawer-close').addEventListener('click', () => setDrawer('collapsed'));
     $('#btn-quit-edge').addEventListener('click', () => PW.bridge.invoke('app:quit'));
 
     // 悬浮标识：单击/向左拖拽拉出；双击（或点放大按钮）放大整个界面
@@ -565,42 +580,64 @@
         }
       } catch (e) { PW.toast(e.message, 'warn'); }
     });
-    let searchTimer;
     $('#search').addEventListener('input', (e) => {
       clearTimeout(searchTimer);
+      const kind = state.wheelKind;
+      const q = e.target.value.trim();
+      const localSeq = ++state.localSearchSeq;
+      ++state.githubSearchSeq;
+      $('#search-results').hidden = true;
+      if (kind === 'github') {
+        state.github.loading = false;
+        state.github.error = '';
+        state.github.items = [];
+        state.github.totalCount = 0;
+        state.github.selectedId = null;
+        renderGitHub();
+        if (!q) { searchGitHub('', 1); return; }
+        searchTimer = setTimeout(() => {
+          if (kind === state.wheelKind) searchGitHub(q, 1);
+        }, 180);
+        return;
+      }
+      if (!q) { renderWheel(); return; }
       searchTimer = setTimeout(async () => {
-        const q = e.target.value.trim();
-        if (state.wheelKind === 'github') { await searchGitHub(q, 1); return; }
-        const seq = ++state.localSearchSeq;
-        const box = $('#search-results');
-        if (!q) { box.hidden = true; renderWheel(); return; }
+        if (kind !== state.wheelKind || localSeq !== state.localSearchSeq) return;
         const r = await PW.bridge.invoke('index:search', q);
-        if (seq !== state.localSearchSeq || state.wheelKind === 'github') return;
+        if (kind !== state.wheelKind || localSeq !== state.localSearchSeq) return;
+        const box = $('#search-results');
+        const resultButton = (item, itemKind) => '<button class="result-item" type="button" data-id="' +
+          esc(item.id) + '" data-kind="' + itemKind + '">' + esc(item.name) +
+          '<small>' + esc(itemKind === 'project' ? item.absPath : 'skill') + '</small></button>';
         let html = '';
         if (r.reverse) html += '<div class="result-group">反查「' + esc(r.reverse.skill.name) +
           '」被 ' + r.reverse.projects.length + ' 个项目引用</div>';
-        for (const p of r.projects.slice(0, 6)) html += '<button class="result-item" data-id="' +
-          esc(p.id) + '">' + esc(p.name) + '<small>' + esc(p.absPath) + '</small></button>';
-        for (const s of r.skills.slice(0, 4)) html += '<div class="result-item is-static">' +
-          esc(s.name) + '<small>skill</small></div>';
+        for (const p of r.projects.slice(0, 6)) html += resultButton(p, 'project');
+        for (const s of r.skills.slice(0, 4)) html += resultButton(s, 'skill');
         box.innerHTML = html || '<div class="result-empty">无匹配项目或 skill</div>';
         box.hidden = false;
-        box.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => {
-          if (state.wheelKind === 'skill') {
-            state.selectedId = b.dataset.id; renderWheel();
-          } else selectProject(b.dataset.id);
+        box.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', async () => {
           box.hidden = true;
+          if (b.dataset.kind === 'project') {
+            if (state.wheelKind !== 'project') await switchWheel('project');
+            await selectProject(b.dataset.id);
+          } else {
+            if (state.wheelKind !== 'skill') await switchWheel('skill');
+            state.selectedId = b.dataset.id;
+            renderWheel();
+          }
         }));
-        const matched = (state.wheelKind === 'skill' ? r.skills : r.projects)
-          .map((item) => Object.assign({}, item, { kind: state.wheelKind }));
-        PW.wheel.render(matched.length ? matched : itemsFor(state.wheelKind), state.selectedId);
-      }, state.wheelKind === 'github' ? 360 : 160);
+        const matched = (kind === 'skill' ? r.skills : r.projects)
+          .map((item) => Object.assign({}, item, { kind }));
+        PW.wheel.render(matched.length ? matched : itemsFor(kind), state.selectedId);
+        renderProjectActions();
+      }, 60);
     });
     $('#drag-handle').addEventListener('dragstart', (ev) => {
       const p = current();
       if (!p || !state.payload) { ev.preventDefault(); PW.toast('请先选择项目并等待卡片就绪', 'warn'); return; }
       ev.dataTransfer.effectAllowed = 'copy';
-      ev.dataTransfer.setData('text/plain', state.payload.text.slice(0, 2000));
+      ev.dataTransfer.setData('text/plain', state.payload.text);
       PW.bridge.send('drag:start', state.payload.tmpPath);
       if (!state.dragNotified) {
         PW.toast('卡片含本机绝对路径，将随载荷发送。系统拖拽已启动；若目标未接收，请 Ctrl+V。');
@@ -631,14 +668,17 @@
       tooltipReady: !!$('#wheel-tooltip'),
       descReady: !!$('#desc-text') && !!$('#desc-kind'),
       tabsReady: !!$('#tab-projects') && !!$('#tab-skills') && !!$('#tab-github'),
-      githubReady: !!$('#github-view') && !!$('#github-results') && !!$('#github-open'),
+      githubReady: !!$('#github-view') && !!$('#github-results') && !!$('#github-open') && !!$('#github-back'),
+      projectActionsVisible: !!$('#project-actions') && !$('#project-actions').hidden &&
+        ['#fmt-select', '#btn-copy', '#btn-folder', '#drag-handle']
+          .every((s) => !!$(s) && getComputedStyle($(s)).display !== 'none'),
+      graphHidden: !!$('#graph-view') && $('#graph-view').hidden,
       autodiscoverReady: !!$('#btn-autodiscover'),
       purposeReady: !!$('#card-desc'),
       wheelNodesTagged: Array.from(document.querySelectorAll('.wheel-node'))
         .every((n) => !!n.dataset.projectId),
       edgeHandleReady: !!$('#edge-handle'),
       drawerOpenReady: !!$('#btn-drawer-open'),
-      drawerCloseReady: !!$('#btn-drawer-close'),
       quitEdgeReady: !!$('#btn-quit-edge'),
       dockLabelReady: !!$('#dock-text'),
       edgeExpandReady: !!$('#btn-edge-expand'),
@@ -660,7 +700,7 @@
       applyTheme(state.theme); applyDock(state.dock); applyDrawer(state.drawer); applyMode('mini');
       $('#dock-text').textContent = state.dock === 'top' ? '切到右侧' : '切到顶部';
       $('#fmt-select').value = state.fmt;
-      $('#chk-top').checked = !!cfg.alwaysOnTop;
+        $('#chk-top').checked = !!cfg.alwaysOnTop;
       $('#roots-input').value = (cfg.roots || []).join('\n');
       $('#btn-theme').innerHTML = PW.icon(state.theme === 'light' ? 'ri-moon-line' : 'ri-sun-line', 20);
       const rd = await PW.bridge.invoke('index:read');

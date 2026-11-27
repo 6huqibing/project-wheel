@@ -27,11 +27,21 @@ const SKILLS = [
 const state = {
   kind: 'project', selectedId: PROJECTS[0].id, query: '', projects: PROJECTS, skills: SKILLS,
   repos: [], imported: false, githubLoading: false, githubError: '', githubPage: 1,
-  githubTotal: 0, githubSeq: 0
+  githubTotal: 0, githubSeq: 0, githubController: null
 };
+const GITHUB_PER_PAGE = 12;
+const GITHUB_MAX_RESULTS = 1000;
+const KIND_NAMES = { project: '项目', skill: '技能', github: 'GitHub 仓库' };
 const $ = (selector) => document.querySelector(selector);
 const currentItems = () => state.kind === 'project' ? state.projects : state.kind === 'skill' ? state.skills : state.repos;
+const filteredItems = () => currentItems().filter(matches);
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+
+function focusByDataId(container, id) {
+  if (!id) return;
+  const target = [...container.querySelectorAll('[data-id]')].find((element) => element.dataset.id === id);
+  target?.focus({ preventScroll: true });
+}
 
 function matches(item) {
   if (item.kind === 'github') return true;
@@ -41,7 +51,7 @@ function matches(item) {
 }
 
 function selectedItem() {
-  return currentItems().find((item) => item.id === state.selectedId) || currentItems()[0] || null;
+  return filteredItems().find((item) => item.id === state.selectedId) || null;
 }
 
 function showToast(message) {
@@ -55,54 +65,76 @@ function showToast(message) {
 async function searchGitHub(page = 1) {
   const query = state.query.trim();
   const seq = ++state.githubSeq;
+  state.githubController?.abort();
+  const controller = new AbortController();
+  state.githubController = controller;
   state.githubError = '';
   if (!query) {
     state.repos = []; state.githubLoading = false; state.githubTotal = 0; state.githubPage = 1;
     state.selectedId = null; renderAll(); return;
   }
+  state.repos = [];
+  state.selectedId = null;
   state.githubLoading = true;
-  state.githubPage = page;
+  state.githubPage = Math.max(1, Math.min(Number(page) || 1, 34));
   renderAll();
   try {
-    const result = await PW.searchRepositories(query, { page });
+    const result = await PW.searchRepositories(query, {
+      page: state.githubPage, perPage: GITHUB_PER_PAGE, signal: controller.signal
+    });
     if (seq !== state.githubSeq || state.kind !== 'github') return;
     state.repos = result.items;
     state.githubTotal = result.totalCount;
     state.githubPage = result.page;
     state.selectedId = result.items[0]?.id || null;
   } catch (error) {
-    if (seq !== state.githubSeq) return;
+    if (error.name === 'AbortError' || seq !== state.githubSeq || state.kind !== 'github') return;
     state.githubError = error.message;
     state.repos = []; state.githubTotal = 0; state.selectedId = null;
   } finally {
-    if (seq === state.githubSeq) state.githubLoading = false;
-    renderAll();
+    if (seq === state.githubSeq && state.kind === 'github') {
+      state.githubLoading = false;
+      state.githubController = null;
+      renderAll();
+    }
   }
 }
 
 function renderCatalog() {
-  const items = currentItems().filter(matches);
+  const list = $('#catalog-list');
+  const focusedId = document.activeElement?.closest('.catalog-item')?.dataset.id;
+  const items = filteredItems();
+  const query = state.query.trim();
   const empty = state.kind === 'github'
-    ? (state.githubLoading ? '正在搜索 GitHub…' : state.query ? '没有找到匹配仓库' : '输入关键词搜索公开仓库')
+    ? (state.githubLoading ? '正在搜索 GitHub…' : state.githubError ? 'GitHub 搜索失败<br>请查看错误信息后重试' : query ? '没有找到匹配仓库<br>换个关键词或筛选条件试试' : '输入关键词搜索公开仓库')
     : '没有匹配的内容<br>试试更短的关键词';
-  $('#catalog-list').innerHTML = items.length ? items.map((item) => `
+  list.setAttribute('aria-label', KIND_NAMES[state.kind] + '列表');
+  list.setAttribute('aria-busy', String(state.kind === 'github' && state.githubLoading));
+  list.innerHTML = items.length ? items.map((item) => `
     <button class="catalog-item ${item.id === state.selectedId ? 'is-selected' : ''}" type="button" role="option" aria-selected="${item.id === state.selectedId}" data-id="${escapeHtml(item.id)}">
       <span class="item-glyph">${ICONS[item.kind]}</span>
       <span class="item-copy"><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.stack.join(' · '))}</small></span>
     </button>`).join('') : '<div class="empty-state">' + empty + '</div>';
+  focusByDataId(list, focusedId);
   const isGitHub = state.kind === 'github';
+  const hasError = isGitHub && !!state.githubError;
   $('#catalog-source').textContent = isGitHub ? 'GitHub 公共搜索' : state.imported ? '含本机导入' : '演示目录';
   $('#catalog-status').textContent = isGitHub
-    ? state.githubError || (state.githubLoading ? '正在搜索…' : state.query ? '找到 ' + state.githubTotal + ' 个仓库 · 按 Star 排序' : '无需登录 · 不上传本地文件')
+    ? hasError ? '搜索失败 · 请重试' : state.githubLoading ? '正在搜索…' : query ? '找到 ' + state.githubTotal + ' 个仓库 · 按 Star 排序 · 最多 34 页' : '无需登录 · 不上传本地文件'
     : state.imported ? '本机目录名已导入 · 文件内容未上传' : '本地演示数据 · 不上传文件内容';
-  $('#github-pager').hidden = !isGitHub || !state.query;
-  $('#github-prev').disabled = state.githubLoading || state.githubPage <= 1;
-  $('#github-next').disabled = state.githubLoading || !state.repos.length || state.githubPage * 12 >= state.githubTotal;
-  $('#github-page').textContent = '第 ' + (state.query ? state.githubPage : 0) + ' 页';
+  $('#github-feedback').hidden = !hasError;
+  $('#github-feedback-text').textContent = state.githubError;
+  const reachableTotal = Math.min(Math.max(0, state.githubTotal), GITHUB_MAX_RESULTS);
+  const totalPages = Math.min(34, Math.max(1, Math.ceil(reachableTotal / GITHUB_PER_PAGE)));
+  $('#github-pager').hidden = !isGitHub || !query || state.githubLoading || hasError;
+  $('#github-prev').disabled = state.githubLoading || hasError || state.githubPage <= 1 || !state.repos.length;
+  $('#github-next').disabled = state.githubLoading || hasError || !state.repos.length || state.githubPage >= totalPages;
+  $('#github-page').textContent = query ? '第 ' + state.githubPage + ' / ' + totalPages + ' 页' : '第 0 页';
 }
 
 function renderWheel() {
-  const items = currentItems().filter(matches);
+  const focusedId = document.activeElement?.closest('.orbit-node')?.dataset.id;
+  const items = filteredItems();
   if (!items.some((item) => item.id === state.selectedId)) state.selectedId = (items[0] || {}).id || null;
   const selected = selectedItem();
   const { visible, selectedIndex } = PW.wheelWindow(items, state.selectedId, 6);
@@ -112,8 +144,9 @@ function renderWheel() {
     const angle = (relative / Math.max(visible.length, 1)) * Math.PI * 2 - Math.PI / 2;
     const x = Math.cos(angle) * radius;
     const y = Math.sin(angle) * radius * .82;
-    return `<button class="orbit-node ${item.id === state.selectedId ? 'is-selected' : ''}" type="button" data-id="${escapeHtml(item.id)}" data-label="${escapeHtml(item.name)}" aria-label="选择 ${escapeHtml(item.name)}" style="transform: translate(${x}px, ${y}px)">${ICONS[item.kind]}</button>`;
+    return `<button class="orbit-node ${item.id === state.selectedId ? 'is-selected' : ''}" type="button" data-id="${escapeHtml(item.id)}" data-label="${escapeHtml(item.name)}" aria-label="选择 ${escapeHtml(item.name)}" aria-pressed="${item.id === state.selectedId}" style="transform: translate(${x}px, ${y}px)">${ICONS[item.kind]}</button>`;
   }).join('');
+  focusByDataId($('#orbit-nodes'), focusedId);
   $('#wheel-position').textContent = String(items.findIndex((item) => item.id === state.selectedId) + 1 || 0).padStart(2, '0');
   $('#wheel-total').textContent = String(items.length).padStart(2, '0');
   $('#wheel-caption').textContent = state.kind === 'project' ? '项目轨道' : state.kind === 'skill' ? '技能轨道' : 'GitHub 公开仓库';
@@ -134,7 +167,23 @@ function renderWheel() {
 
 function renderDetail() {
   const item = selectedItem();
-  if (!item) { $('#open-repo').hidden = true; return; }
+  if (!item) {
+    $('#detail-icon').innerHTML = '';
+    $('#detail-kind').textContent = KIND_NAMES[state.kind];
+    $('#detail-name').textContent = '未选择内容';
+    $('#detail-description').textContent = state.kind === 'github'
+      ? state.githubLoading ? '正在搜索 GitHub，请稍候。' : state.githubError ? 'GitHub 搜索失败，请根据错误提示重试。' : state.query.trim() ? '没有可显示的仓库，请尝试其他关键词。' : '输入关键词后，这里会显示仓库用途与提示词。'
+      : '当前过滤条件下没有匹配内容，请尝试其他关键词。';
+    $('#detail-tags').innerHTML = '';
+    $('#detail-source').textContent = '—';
+    $('#detail-markers').textContent = '—';
+    $('#detail-skills').textContent = '—';
+    $('#copy-button').disabled = true;
+    $('#copy-button').lastChild.textContent = ' 复制项目提示词';
+    $('#open-repo').hidden = true;
+    $('#detail-note').textContent = '暂无可复制的项目内容。';
+    return;
+  }
   const isProject = item.kind === 'project';
   const isGitHub = item.kind === 'github';
   $('#detail-icon').innerHTML = ICONS[item.kind];
@@ -146,6 +195,7 @@ function renderDetail() {
   $('#detail-markers').textContent = item.markers.join(' · ');
   const related = isProject ? item.skills.map((id) => SKILLS.find((skill) => skill.id === id)?.name).filter(Boolean) : [];
   $('#detail-skills').textContent = isGitHub ? 'Star ' + item.stars + ' · Fork ' + item.forks + (item.archived ? ' · 已归档' : '') : related.length ? related.join(' · ') : '独立技能包';
+  $('#copy-button').disabled = false;
   $('#copy-button').lastChild.textContent = isProject ? ' 复制项目提示词' : isGitHub ? ' 复制仓库提示词' : ' 复制技能提示词';
   $('#detail-note').textContent = isProject ? '复制后可粘贴到 AI 对话，作为项目背景。' : isGitHub ? '打开仓库阅读源码与文档，或复制提示词让 AI 先了解项目。' : '复制后可粘贴到 AI 对话，让 AI 按该技能执行。';
   $('#open-repo').hidden = !isGitHub;
@@ -157,12 +207,16 @@ function renderStats() {
   $('#relation-count').textContent = String(state.projects.reduce((sum, project) => sum + (project.skills?.length || 0), 0)).padStart(2, '0');
 }
 
-function renderAll() { renderStats(); renderCatalog(); renderWheel(); renderDetail(); }
+function renderAll() {
+  const items = filteredItems();
+  if (!items.some((item) => item.id === state.selectedId)) state.selectedId = items[0]?.id || null;
+  renderStats(); renderCatalog(); renderWheel(); renderDetail();
+}
 
 function selectItem(id) {
   state.selectedId = id;
   renderAll();
-  const active = $(`.catalog-item[data-id="${CSS.escape(id)}"]`);
+  const active = [...$('#catalog-list').querySelectorAll('[data-id]')].find((item) => item.dataset.id === id);
   active?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
@@ -173,7 +227,23 @@ function rotate(delta) {
   selectItem(items[(current + delta + items.length) % items.length].id);
 }
 
+function updateKindControls() {
+  const isGitHub = state.kind === 'github';
+  $('#search-input').placeholder = isGitHub ? '搜索 GitHub 仓库，按 Enter 搜索' : '搜索名称、用途或技术栈';
+  $('#search-input').setAttribute('aria-label', isGitHub ? '搜索 GitHub 公开仓库' : '搜索项目或技能');
+  $('#catalog-panel').setAttribute('aria-labelledby', 'tab-' + state.kind);
+  document.querySelectorAll('.tab').forEach((tab) => {
+    const active = tab.dataset.kind === state.kind;
+    tab.classList.toggle('is-active', active);
+    tab.setAttribute('aria-selected', String(active));
+    tab.setAttribute('tabindex', active ? '0' : '-1');
+  });
+}
+
 function setKind(kind) {
+  clearTimeout(searchTimer);
+  state.githubController?.abort();
+  state.githubController = null;
   state.kind = kind;
   state.query = '';
   state.githubSeq++;
@@ -181,13 +251,7 @@ function setKind(kind) {
   state.githubError = '';
   if (kind === 'github') { state.repos = []; state.githubTotal = 0; state.githubPage = 1; }
   $('#search-input').value = '';
-  $('#search-input').placeholder = kind === 'github' ? '搜索 GitHub 仓库，按 Enter 搜索' : '搜索名称、用途或技术栈';
-  $('#search-input').setAttribute('aria-label', kind === 'github' ? '搜索 GitHub 公开仓库' : '搜索项目或技能');
-  document.querySelectorAll('.tab').forEach((tab) => {
-    const active = tab.dataset.kind === kind;
-    tab.classList.toggle('is-active', active);
-    tab.setAttribute('aria-selected', String(active));
-  });
+  updateKindControls();
   state.selectedId = currentItems()[0]?.id || null;
   renderAll();
 }
@@ -247,20 +311,28 @@ function importFolder(files) {
   });
   state.projects = [...imported, ...PROJECTS];
   state.imported = true;
-  state.kind = 'project';
+  setKind('project');
   state.selectedId = imported[0].id;
-  state.query = '';
-  $('#search-input').value = '';
-  document.querySelectorAll('.tab').forEach((tab) => {
-    const active = tab.dataset.kind === 'project';
-    tab.classList.toggle('is-active', active);
-    tab.setAttribute('aria-selected', String(active));
-  });
   renderAll();
   showToast(`已导入 ${imported.length} 个项目目录，文件内容未上传`);
 }
 
 document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => setKind(tab.dataset.kind)));
+$('.tabs').addEventListener('keydown', (event) => {
+  const tabs = [...document.querySelectorAll('.tab')];
+  const current = tabs.indexOf(event.target.closest('.tab'));
+  if (current < 0) return;
+  let next;
+  if (event.key === 'ArrowRight') next = (current + 1) % tabs.length;
+  else if (event.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = tabs.length - 1;
+  else return;
+  event.preventDefault();
+  event.stopPropagation();
+  setKind(tabs[next].dataset.kind);
+  tabs[next].focus();
+});
 $('#catalog-list').addEventListener('click', (event) => {
   const button = event.target.closest('[data-id]');
   if (button) selectItem(button.dataset.id);
@@ -275,11 +347,16 @@ $('#search-input').addEventListener('input', (event) => {
   state.query = event.target.value;
   if (state.kind === 'github') {
     state.githubSeq++;
+    state.githubController?.abort();
+    state.githubController = null;
     state.githubLoading = false;
+    state.githubError = '';
     state.repos = [];
+    state.githubTotal = 0;
+    state.githubPage = 1;
     state.selectedId = null;
     renderAll();
-    if (state.query.trim()) searchTimer = setTimeout(() => searchGitHub(1), 450);
+    if (state.query.trim()) searchTimer = setTimeout(() => searchGitHub(1), 180);
   } else renderAll();
 });
 $('#search-input').addEventListener('keydown', (event) => {
@@ -293,15 +370,17 @@ $('#copy-button').addEventListener('click', copyPrompt);
 $('#open-repo').addEventListener('click', openSelectedRepository);
 $('#github-prev').addEventListener('click', () => searchGitHub(state.githubPage - 1));
 $('#github-next').addEventListener('click', () => searchGitHub(state.githubPage + 1));
+$('#github-retry').addEventListener('click', () => searchGitHub(Math.max(1, state.githubPage)));
 $('#github-search').addEventListener('click', () => { setKind('github'); $('#search-input').focus(); });
 $('#import-button').addEventListener('click', () => $('#folder-input').click());
 $('#folder-input').addEventListener('change', (event) => importFolder([...event.target.files]));
 $('#wheel-stage').addEventListener('wheel', (event) => { event.preventDefault(); rotate(event.deltaY > 0 ? 1 : -1); }, { passive: false });
 document.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
   if (event.key === '/' && document.activeElement !== $('#search-input')) { event.preventDefault(); $('#search-input').focus(); }
-  if (document.activeElement === $('#search-input')) return;
-  if (event.key === 'ArrowLeft') rotate(-1);
-  if (event.key === 'ArrowRight') rotate(1);
+  if (event.key === 'ArrowLeft') { event.preventDefault(); rotate(-1); }
+  if (event.key === 'ArrowRight') { event.preventDefault(); rotate(1); }
 });
 window.addEventListener('resize', renderWheel);
+updateKindControls();
 renderAll();

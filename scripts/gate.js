@@ -12,13 +12,15 @@ const UI_FILES = [
   'main.js', 'preload.js', 'app/index.html', 'app/styles.css', 'app/tokens.css',
   'app/app.js', 'app/bridge.js', 'app/wheel.js', 'app/graph.js', 'app/icons.js',
   'lib/scanner.js', 'lib/discover.js', 'lib/store.js', 'lib/payload.js', 'lib/icon.js',
-  'lib/github.js', 'lib/ipc-policy.js'
+  'lib/github.js', 'lib/ipc-policy.js', 'lib/temp-payloads.js'
 ];
 const ALL_FILES = UI_FILES.concat([
   'scripts/gen-icons.js', 'scripts/check-syntax.js', 'scripts/selftest.js', 'scripts/gate.js',
   'scripts/probe-discovery.js', 'scripts/build-single-file.js', 'scripts/build-package.js',
   'scripts/verify-package.js', 'scripts/build-portable.js', 'scripts/generate-icon.js',
-  'scripts/test-github.js', 'scripts/test-ipc-policy.js'
+  'scripts/test-github.js', 'scripts/test-ipc-policy.js', 'scripts/test-scanner-security.js',
+  'scripts/test-temp-payloads.js', 'site/app.test.js', 'site/github-search.test.js',
+  'site/wheel-window.test.js', 'site/pwa.test.js', 'site/sw.js'
 ]);
 const checks = [];
 function ck(name, ok, detail) { checks.push({ name, ok: !!ok, detail: String(detail || '') }); }

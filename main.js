@@ -13,8 +13,9 @@ const { loadIndex, saveIndex, resolveEngine, search, emptyIndex, ERRORS } = requ
 const { collectFiles, validateManifest, renderPayload } = require('./lib/payload');
 const { dragIconDataURL } = require('./lib/icon');
 const { searchGitHub, GitHubError } = require('./lib/github');
-const { isTrustedSender, validateConfigPatch, isAllowedDragPath, isIndexedPath,
-  isGitHubRepositoryUrl } = require('./lib/ipc-policy');
+const { cleanTempPayloads } = require('./lib/temp-payloads');
+const { isTrustedSender, validateConfigPatch, isAllowedDragPath, readAllowedDragText,
+  isIndexedPath, isGitHubRepositoryUrl } = require('./lib/ipc-policy');
 
 const FMT_TO_TIER = Object.freeze({ brief: 1, standard: 2, full: 3 });
 const DEFAULT_FMT = 'brief';                 // 默认值只在此显式声明
@@ -34,6 +35,8 @@ const DEFAULT_CONFIG = Object.freeze({
 let win = null;
 let config = { ...DEFAULT_CONFIG };
 let indexCache = null;
+let tempCleanupTimer = null;
+let githubSearchController = null;
 const tempRegistry = new Map();
 
 function resolveFmt(raw) {
@@ -75,7 +78,7 @@ function boundsFor(mode, dock, drawer) {
     const h = wa.height;                 // 全高：屏幕工作区从上到下
     return { x: wa.x + wa.width - w, y: wa.y, w, h };
   }
-  const w = 1120, h = 228;
+  const w = 1120, h = 220;
   return { x: wa.x + Math.round((wa.width - w) / 2), y: wa.y + 8, w, h };
 }
 /** 右侧停靠时按「内容区宽度」定位，并用真实窗口宽度贴住屏幕右缘（Windows 会加不可见边框，直接算会溢出）。 */
@@ -111,14 +114,28 @@ function applyBounds() {
   return place(boundsFor(config.viewMode, config.dock, config.drawer));
 }
 function cleanTemp(force) {
-  const now = Date.now();
-  let removed = 0;
-  for (const [file, expiresAt] of tempRegistry) {
-    if (!force && expiresAt > now) continue;
-    try { fs.unlinkSync(file); removed++; } catch { /* 被占用时忽略，下次再试 */ }
-    tempRegistry.delete(file);
+  return cleanTempPayloads(tempDir(), tempRegistry, { force, ttlMs: TEMP_TTL_MS });
+}
+function preflightScanRoots(roots) {
+  const validRoots = [];
+  const errors = [];
+  for (const root of roots) {
+    try {
+      const stat = fs.lstatSync(root);
+      if (stat.isSymbolicLink()) {
+        throw Object.assign(new Error('扫描根目录不能是符号链接'), { code: 'INVALID_ROOT_SYMLINK' });
+      }
+      if (!stat.isDirectory()) {
+        throw Object.assign(new Error('扫描根目录必须是普通目录'), { code: 'INVALID_ROOT_NOT_DIRECTORY' });
+      }
+      fs.accessSync(root, fs.constants.R_OK);
+      fs.readdirSync(root); // 权限位不足或映射盘断开时，以真实读取结果为准
+      validRoots.push(root);
+    } catch (error) {
+      errors.push({ root, code: error.code || 'INVALID_ROOT', message: error.message });
+    }
   }
-  return removed;
+  return { validRoots, errors };
 }
 function currentIndex() {
   if (!indexCache) indexCache = loadIndex(dataDir());
@@ -160,11 +177,23 @@ handle('index:scan', (_e, args) => {
   const roots = valid.roots || [];
   const maxDepth = valid.maxDepth || 3;
   if (!roots.length) return { ok: false, reason: '未配置扫描根目录（请在设置中添加）', index: currentIndex() };
-  const idx = scanRoots(roots, { maxDepth });
+  const { validRoots, errors } = preflightScanRoots(roots);
+  const invalidRoots = errors.map((entry) => entry.root);
+  const warnings = errors.map((entry) => `跳过不可读取的扫描根目录 ${entry.root}：${entry.message}`);
+  if (!validRoots.length) {
+    return {
+      ok: false, reason: '所有扫描根目录均不可读取，已保留旧索引', errors, invalidRoots, warnings,
+      index: currentIndex(), engine: resolveEngine()
+    };
+  }
+  const idx = scanRoots(validRoots, { maxDepth });
   idx.engine = resolveEngine();
   saveIndex(dataDir(), idx);
   indexCache = idx;
-  return { ok: true, index: idx, engine: resolveEngine() };
+  return {
+    ok: true, index: idx, engine: resolveEngine(),
+    ...(errors.length ? { errors, invalidRoots, warnings } : {})
+  };
 });
 handle('index:autodiscover', (_e, args) => {
   // 冒烟测试不触碰真实主目录，保证自验收可重复且零隐私外扩
@@ -173,13 +202,24 @@ handle('index:autodiscover', (_e, args) => {
   }
   const found = discoverRoots({ home: args && args.home });
   const merged = [...new Set([...(config.roots || []), ...found.roots])];
-  config = writeConfig({ ...config, roots: merged });
-  const idx = scanRoots(merged, { maxDepth: config.maxDepth || 3 });
+  const { validRoots, errors } = preflightScanRoots(merged);
+  const invalidRoots = errors.map((entry) => entry.root);
+  const warnings = errors.map((entry) => `跳过不可读取的扫描根目录 ${entry.root}：${entry.message}`);
+  if (!validRoots.length) {
+    return {
+      ok: false, reason: '没有可读取的扫描根目录，已保留旧索引', errors, invalidRoots, warnings,
+      index: currentIndex(), engine: resolveEngine(),
+      discovery: { stats: found.stats, scope: found.scope, home: found.home }
+    };
+  }
+  config = writeConfig({ ...config, roots: validRoots });
+  const idx = scanRoots(validRoots, { maxDepth: config.maxDepth || 3 });
   idx.engine = resolveEngine();
   saveIndex(dataDir(), idx);
   indexCache = idx;
   return {
-    ok: true, added: found.roots.length, roots: merged, index: idx,
+    ok: true, added: found.roots.length, roots: validRoots, index: idx,
+    ...(errors.length ? { errors, invalidRoots, warnings } : {}),
     discovery: { stats: found.stats, scope: found.scope, home: found.home },
     engine: resolveEngine()
   };
@@ -191,16 +231,24 @@ handle('repo:open', async (_e, target) => {
   return true;
 });
 handle('github:search', async (_e, args) => {
+  if (githubSearchController) githubSearchController.abort();
+  const controller = new AbortController();
+  githubSearchController = controller;
+  const timeout = setTimeout(() => controller.abort(), 12000);
   try {
     const result = await searchGitHub(args && args.query, {
       page: args && args.page,
       perPage: 12,
-      signal: AbortSignal.timeout(12000)
+      signal: controller.signal
     });
     return { ok: true, ...result };
   } catch (error) {
+    if (controller.signal.aborted) return { ok: false, code: 'ABORTED', message: '搜索已取消' };
     if (error instanceof GitHubError) return { ok: false, code: error.code, message: error.message };
     throw error;
+  } finally {
+    clearTimeout(timeout);
+    if (githubSearchController === controller) githubSearchController = null;
   }
 });
 
@@ -246,7 +294,10 @@ ipcMain.on('drag:start', (event, tmpPath) => {
   try {
     const icon = nativeImage.createFromDataURL(dragIconDataURL());
     if (config.clipboardFallback) {
-      try { clipboard.writeText(fs.readFileSync(tmpPath, 'utf8')); } catch { /* 剪贴板不可用不阻断拖拽 */ }
+      try {
+        const text = readAllowedDragText(tmpPath, tempRegistry, currentIndex());
+        if (text) clipboard.writeText(text);
+      } catch { /* 剪贴板不可用不阻断拖拽 */ }
     }
     event.sender.startDrag({ file: tmpPath, icon });
     // startDrag 无返回值，不能断言目标窗口已接收；只声明「已启动」，并给出兜底路径
@@ -291,7 +342,7 @@ handle('window:set-drawer', (_e, drawer) => {
 async function smokeTest() {
   const errors = [];
   const w = createWindow(false);
-  w.webContents.on('console-message', (_e, level, message) => { if (level >= 2) errors.push(message); });
+  w.webContents.on('console-message', (details) => { if (details.level >= 2) errors.push(details.message); });
   w.webContents.on('render-process-gone', () => errors.push('renderer process gone'));
   let rendererSelfTest = null;
   try {
@@ -319,6 +370,11 @@ async function smokeTest() {
 app.disableHardwareAcceleration();
 
 app.whenReady().then(() => {
+  cleanTemp(false);
+  tempCleanupTimer = setInterval(() => {
+    try { cleanTemp(false); } catch { /* 清理失败不阻断主进程，下个周期重试 */ }
+  }, TEMP_TTL_MS);
+  tempCleanupTimer.unref();
   config = readConfig();
   const eng = resolveEngine();
   console.log('[project-wheel] engine=' + eng.engine + ' chain=' + eng.chain.join('>') +
@@ -327,4 +383,9 @@ app.whenReady().then(() => {
   else createWindow(true);
 });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => { try { cleanTemp(true); } catch { /* ignore */ } });
+app.on('before-quit', () => {
+  if (githubSearchController) githubSearchController.abort();
+  if (tempCleanupTimer) clearInterval(tempCleanupTimer);
+  tempCleanupTimer = null;
+  try { cleanTemp(true); } catch { /* ignore */ }
+});

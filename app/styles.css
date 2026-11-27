@@ -3,7 +3,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
 body {
-  font-family: "Inter", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  font-family: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.5;
 }
 [hidden] { display: none !important; }
@@ -110,7 +110,7 @@ button { font: inherit; }
 }
 .card-line {
   display: flex; align-items: center; gap: 8px;
-  padding-left: 10px; border-left: 3px solid var(--primary);
+  padding-left: 0;
 }
 .card-line strong { font-size: 15px; }
 .badges { display: inline-flex; gap: 4px; }
@@ -201,15 +201,15 @@ body[data-mode="full"] .mini-bar, body[data-mode="full"] .card { display: none; 
 .toast {
   position: absolute; z-index: 80; bottom: 36px; left: 50%;
   transform: translateX(-50%) translateY(8px); max-width: 88%;
-  padding: 9px 14px; border: 1px solid var(--border); border-left: 3px solid var(--info);
+  padding: 9px 14px; border: 1px solid var(--info);
   border-radius: 9px; background: var(--elevated); color: var(--text);
   box-shadow: var(--shadow); font-size: 12px;
   opacity: 0; pointer-events: none;
   transition: opacity 200ms cubic-bezier(.22,.61,.36,1), transform 200ms cubic-bezier(.22,.61,.36,1);
 }
 .toast.is-visible { opacity: 1; transform: translateX(-50%) translateY(0); }
-.toast[data-kind="warn"] { border-left-color: var(--warn); }
-.toast[data-kind="danger"] { border-left-color: var(--danger); }
+.toast[data-kind="warn"] { border-color: var(--warn); }
+.toast[data-kind="danger"] { border-color: var(--danger); }
 
 body[data-dock="right"] .mini-bar { flex-direction: column; align-items: stretch; gap: 8px; }
 body[data-dock="right"] .wheel-area { flex-direction: column; align-items: stretch; }
@@ -235,12 +235,12 @@ body[data-dock="right"] .search-area { min-width: 0; }
 
 .purpose {
   margin-top: 3px; font-size: 12px; color: var(--text);
-  border-left: 3px solid var(--accent); padding-left: 8px;
+  padding-left: 0;
 }
 
 .wheel-tooltip {
   position: absolute; z-index: 70; max-width: 330px; padding: 10px 12px;
-  border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  border: 1px solid var(--accent);
   border-radius: 10px; background: var(--elevated); color: var(--text);
   box-shadow: var(--shadow); font-size: 12px; line-height: 1.6;
   pointer-events: none;
@@ -376,13 +376,33 @@ body[data-dock="top"] .rail .icon-btn { width: 34px; height: 34px; min-width: 34
 body[data-dock="top"] .main .search-area { padding: 6px 10px 0; }
 body[data-dock="top"] .stage { flex-direction: row; }
 body[data-dock="top"] .stage-tabs { flex-direction: column; padding: 0 4px; }
-body[data-dock="top"] .stage .wheel { height: 100%; width: auto; flex: 1 1 auto; }
+body[data-dock="top"] .stage .wheel { height: 100%; width: auto; flex: 1 1 auto; min-height: 0; }
 
 /* 放大态：窗口接近全屏，但仍然是同一套轮盘界面（不是关系全图） */
 body[data-mode="full"] .graph-view { display: none; }
 body[data-mode="full"] .rail, body[data-mode="full"] .main { display: flex; }
 body[data-mode="full"] .wheel-node { max-width: 320px; }
 body[data-mode="full"] .main .search-area { padding: 12px 16px 0; }
+
+.project-actions {
+  flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 10px; border-top: 1px solid var(--border); background: var(--surface);
+  -webkit-app-region: no-drag;
+}
+.payload-controls { display: flex; align-items: center; gap: 6px; }
+.payload-controls select {
+  flex: 1 1 auto; min-width: 0; height: 34px; padding: 0 6px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--elevated); color: var(--text); font: inherit;
+}
+.payload-controls select:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.payload-controls .icon-btn { width: 34px; min-width: 34px; height: 34px; min-height: 34px; border-radius: 8px; }
+.project-actions .payload-status { margin: 0; font-size: 11px; }
+.project-actions .drag-handle { width: 100%; min-height: 34px; }
+body[data-dock="top"] .project-actions,
+body[data-dock="top"] .desc-bar { display: none; }
+body[data-dock="top"] .main .search-area { padding-top: 4px; }
+body[data-dock="top"] .stage { padding-top: 4px; padding-bottom: 4px; }
 
 /* 顶部横条：轮盘是横向的，卡片窄一点、间距宽一点，避免互相压住 */
 body[data-dock="top"] .wheel-node { max-width: 124px; }
@@ -406,7 +426,7 @@ body[data-dock="top"] .wheel-node { max-width: 124px; }
 .desc-text {
   margin: 3px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  border-left: 2px solid var(--accent); padding-left: 7px;
+  padding-left: 0;
 }
 body[data-dock="top"] .desc-bar { padding: 4px 10px 5px; }
 body[data-dock="top"] .desc-text { -webkit-line-clamp: 1; margin-top: 1px; }
@@ -419,6 +439,7 @@ body[data-dock="top"] .desc-text { -webkit-line-clamp: 1; margin-top: 1px; }
   display: flex; flex-direction: column; gap: 10px; overflow: hidden;
 }
 .github-summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.github-summary-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .github-summary strong { font-size: 16px; }
 .github-summary p { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
 .github-status {

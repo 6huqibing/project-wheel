@@ -4,10 +4,31 @@
 
 ## 下载与运行
 
-前往 [Releases](releases/latest) 下载 Windows 版本：
+前往 [Releases](https://github.com/6huqibing/project-wheel/releases/latest) 下载 Windows 版本：
 
-- **便携版**：下载后解压，双击 `项目轮盘-1.0.0-x64-portable.exe`，无需安装。
+- **便携版**：下载后无需解压，直接双击 `项目轮盘-1.0.0-x64-portable.exe` 运行，无需安装。
 - **安装版**：双击 `项目轮盘-1.0.0-x64-setup.exe`，按向导安装。
+
+### 多平台与移动安装
+
+- **macOS**：提供 DMG 与 ZIP 构建，由 macOS CI 生成；当前未做 Apple 代码签名和公证。
+- **Linux**：提供 x64 AppImage 与 ZIP 构建，由 Linux CI 生成。
+- **Android / iOS / HarmonyOS 浏览器**：打开 https://project-wheel-8bhyjtfhzt8.qoder.zone ，使用浏览器菜单中的“安装应用”或“添加到主屏幕”。PWA 支持离线应用外壳，GitHub 搜索仍需联网。
+- 当前未生成 iOS `.ipa` 或 HarmonyOS `.app` 原生签名包；这类包必须分别在 macOS/Xcode 与 DevEco Studio 环境中签名构建。
+
+### 未签名与 SmartScreen 提示
+
+当前发布包未进行代码签名。首次运行时，Windows SmartScreen 可能提示“Windows 已保护你的电脑”或阻止未知发布者的应用。请仅从上述 Releases 页面下载，并按下面的说明核对 SHA256；确认来源和校验值一致后，再选择“更多信息”→“仍要运行”。
+
+### 校验 Release 文件
+
+在 PowerShell 中进入下载目录，计算安装包的 SHA256：
+
+```powershell
+Get-FileHash .\项目轮盘-1.0.0-x64-setup.exe -Algorithm SHA256
+```
+
+将输出值与 Release 页面公布的 SHA256 值逐字符比较（不区分大小写）；便携版将文件名换成对应的 `portable.exe`。两者一致才表示文件与发布者公布的内容相同。SHA256 用于完整性校验，不代表代码签名或发布者身份认证。
 
 首次启动会自动探测常见项目目录。扫描只读，不会修改或执行项目文件。软件不会上传本地项目内容。
 
@@ -45,7 +66,10 @@ npm start
 npm test          # 单元测试
 npm run check     # 语法检查、逻辑自检、界面门禁
 npm run smoke     # 真实 Electron 渲染层冒烟
-npm run dist      # 构建便携版与 NSIS 安装版，输出到 release/
+npm run smoke:ci  # 无显示器的 Linux CI 冒烟（仅测试禁用沙箱）
+npm run dist      # 构建 Windows 便携版与 NSIS 安装版，输出到 release/
+npm run dist:mac  # 在 macOS 上构建 DMG 与 ZIP
+npm run dist:linux # 在 Linux 上构建 AppImage 与 ZIP
 ```
 
 ## 项目结构

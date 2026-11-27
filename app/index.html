@@ -15,6 +15,7 @@
     <div class="top-actions" role="toolbar" aria-label="顶部操作">
       <button id="btn-expand" class="icon-btn" data-icon="ri-maximize-line" data-size="18" aria-label="放大整个界面" title="放大"></button>
       <button id="btn-collapse" class="icon-btn" data-icon="ri-minimize-line" data-size="18" aria-label="收起贴边" title="收起"></button>
+      <button id="btn-theme" class="icon-btn" data-icon="ri-moon-line" data-size="18" aria-label="切换主题" title="切换主题"></button>
       <button id="btn-dock" class="icon-btn" data-icon="ri-layout-grid-line" data-size="18" aria-label="切到顶部或切到右侧" title="切到顶部 / 切到右侧"></button>
       <button id="btn-settings" class="icon-btn" data-icon="ri-settings-3-line" data-size="18" aria-label="打开设置" title="设置"></button>
       <button id="btn-quit" class="icon-btn icon-quit" data-icon="ri-close-line" data-size="18" aria-label="关闭应用" title="关闭"></button>
@@ -46,7 +47,10 @@
     <section id="github-view" class="github-view" hidden aria-label="GitHub 公开仓库搜索">
       <div class="github-summary">
         <div><strong>发现值得借鉴的公开项目</strong><p>免登录搜索，按 Star 排序。只读取 GitHub 公开仓库信息，不上传本地文件。</p></div>
-        <button id="github-open" class="btn" disabled>打开选中仓库</button>
+        <div class="github-summary-actions">
+          <button id="github-back" class="btn" type="button">返回项目</button>
+          <button id="github-open" class="btn" disabled>打开选中仓库</button>
+        </div>
       </div>
       <div id="github-status" class="github-status">输入关键词，例如「markdown editor」或「AI agent」。</div>
       <div id="github-results" class="github-results"></div>
@@ -55,6 +59,22 @@
         <span id="github-page">第 0 页</span>
         <button id="github-next" class="btn" disabled>下一页</button>
       </div>
+    </section>
+
+    <section id="project-actions" class="project-actions" aria-label="项目卡片操作">
+      <div class="payload-controls">
+        <select id="fmt-select" aria-label="载荷档位">
+          <option value="brief">卡片（路径 + 摘要）</option>
+          <option value="standard">卡片 + 关键文件正文</option>
+          <option value="full">全量源码快照</option>
+        </select>
+        <button id="btn-copy" class="icon-btn" data-icon="ri-file-copy-line" data-size="18" aria-label="复制项目卡片" title="复制项目卡片"></button>
+        <button id="btn-folder" class="icon-btn" data-icon="ri-folder-open-line" data-size="18" aria-label="打开项目所在文件夹" title="打开项目所在文件夹"></button>
+      </div>
+      <div id="card-payload" class="payload-status" aria-live="polite">载荷未生成</div>
+      <button id="drag-handle" class="drag-handle" draggable="true" role="button" tabindex="0" aria-label="把项目卡片拖到 AI 对话窗口">
+        <span data-icon="ri-drag-move-line" data-size="18"></span><span>拖到对话</span>
+      </button>
     </section>
 
     <!-- 常驻一句话说明：当前选中项是做什么用的 -->
@@ -73,11 +93,6 @@
       <div class="card-line">
         <strong id="card-title">尚未选择项目</strong>
         <span id="card-badges" class="badges"></span>
-        <select id="fmt-select" aria-label="载荷档位">
-          <option value="brief">卡片（路径 + 摘要）</option>
-          <option value="standard">卡片 + 关键文件正文</option>
-          <option value="full">全量源码快照</option>
-        </select>
       </div>
       <div id="card-path" class="path">在设置中添加本地项目根目录，然后重建索引。</div>
       <div id="card-desc" class="purpose"></div>
@@ -85,15 +100,6 @@
       <div id="card-health" class="health"></div>
       <div id="card-payload" class="payload-status">载荷未生成</div>
     </section>
-
-    <button id="btn-copy" class="icon-btn" data-icon="ri-file-copy-line" data-size="20" aria-label="复制项目卡片"></button>
-    <button id="btn-folder" class="icon-btn" data-icon="ri-folder-open-line" data-size="20" aria-label="打开项目所在文件夹"></button>
-    <button id="btn-graph" class="btn" data-icon="ri-database-2-line" data-size="16" aria-label="打开关系全图">关系全图</button>
-    <button id="btn-theme" class="icon-btn" data-icon="ri-moon-line" data-size="20" aria-label="切换主题"></button>
-    <button id="btn-drawer-close" class="icon-btn" data-icon="ri-arrow-right-line" data-size="20" aria-label="收起到屏幕右缘"></button>
-    <div id="drag-handle" class="drag-handle" draggable="true" role="button" tabindex="0" aria-label="把项目卡片拖到 AI 对话窗口">
-      <span data-icon="ri-drag-move-line" data-size="20"></span><span>拖到对话</span>
-    </div>
 
     <footer class="status-bar">
       <span id="status-mode"></span>
@@ -111,9 +117,10 @@
     <button id="btn-quit-edge" class="icon-btn edge-quit" data-icon="ri-close-line" data-size="20" aria-label="关闭应用" title="关闭应用"></button>
   </aside>
 
-  <main id="graph-view" class="graph-view">
+  <main id="graph-view" class="graph-view" hidden aria-hidden="true">
     <canvas id="graph-canvas" aria-label="项目与 skill 引用关系全图"></canvas>
     <div class="graph-toolbar">
+      <button id="btn-graph-close" class="icon-btn" data-icon="ri-close-line" data-size="18" aria-label="关闭关系全图" title="关闭关系全图"></button>
       <button id="btn-zoom-in" class="icon-btn" data-icon="ri-add-line" data-size="20" aria-label="放大画布" title="放大"></button>
       <button id="btn-zoom-out" class="icon-btn" data-icon="ri-subtract-line" data-size="20" aria-label="缩小画布" title="缩小"></button>
       <button id="btn-reset" class="icon-btn" data-icon="ri-refresh-line" data-size="20" aria-label="重置视图" title="重置视图"></button>

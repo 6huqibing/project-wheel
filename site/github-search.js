@@ -45,7 +45,8 @@
         headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
         credentials: 'omit', referrerPolicy: 'no-referrer', signal: options.signal
       });
-    } catch {
+    } catch (error) {
+      if (error && error.name === 'AbortError') throw error;
       throw new Error('无法连接 GitHub，请检查网络后重试。');
     }
     if (!response.ok) {

@@ -11,4 +11,7 @@
 第三方运行时
 ------------
 Windows 安装包和便携版包含 Electron 及其依赖。Electron 采用 MIT License，
-其依赖保留各自许可证。相关许可证可在安装包目录的 LICENSES 中查看。
+其依赖保留各自许可证。Electron、Chromium 及相关依赖的许可证文本随应用
+资源打包，安装版可在安装目录的 resources 文件夹中查看；便携版可在便携
+程序旁的 resources 文件夹中查看。Remix Icon 的许可原文见仓库根目录的
+LICENSES/Remix-Icon.txt，并随应用一同打包。

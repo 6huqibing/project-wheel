@@ -19,9 +19,10 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      - run: npm audit --audit-level=moderate
       - run: npm test
       - run: npm run check
-      - run: xvfb-run -a npm run smoke
+      - run: xvfb-run -a npm run smoke:ci
 
   build-windows:
     if: github.event_name != 'pull_request'
@@ -41,5 +42,51 @@ jobs:
         with:
           name: project-wheel-windows
           path: release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  build-macos:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+      - run: npm run smoke
+      - run: npm run dist:mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: project-wheel-macos
+          path: |
+            release/*.dmg
+            release/*-mac.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  build-linux:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+      - run: xvfb-run -a npm run smoke:ci
+      - run: npm run dist:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: project-wheel-linux
+          path: |
+            release/*.AppImage
+            release/*-linux.zip
           if-no-files-found: error
           retention-days: 14
