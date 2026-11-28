@@ -183,6 +183,8 @@ kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: 
 .download-card:hover { transform: translateY(-2px); border-color: var(--site-accent); }
 .download-card:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 3px; }
 .download-card.is-featured { border-color: var(--site-accent); background: var(--soft-accent); }
+.download-card.is-pending { opacity: .62; cursor: default; }
+.download-card.is-pending:hover { transform: none; border-color: var(--control-border); }
 .download-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--soft-accent); color: var(--site-accent); }
 .download-card strong { display: block; font-size: 13px; font-weight: 600; }
 .download-card small { display: block; margin-top: 3px; color: var(--site-muted); font-size: 12px; }

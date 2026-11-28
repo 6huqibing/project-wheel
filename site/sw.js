@@ -1,7 +1,7 @@
 'use strict';
 
 // Increment this version whenever the application shell changes.
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v6';
 const CACHE_PREFIX = 'project-wheel-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 const GITHUB_API_ORIGIN = 'https://api.github.com';

@@ -148,6 +148,7 @@ test('site exposes direct 1.1.0 downloads for every supported platform', () => {
   }
   assert.match(indexHtml, /下载项目轮盘 1\.1\.0/);
   assert.match(indexHtml, /Android、iOS 与 HarmonyOS/);
+  assert.equal((indexHtml.match(/download-card is-pending/g) || []).length, 0);
 });
 
 test('index exposes install metadata and registers only on HTTPS or localhost', () => {
