@@ -330,8 +330,8 @@ body[data-dock="right"][data-drawer="expanded"] #btn-expand { display: inline-fl
   gap: 8px; padding: 10px 8px;
 }
 .stage-arrow { min-width: 34px; min-height: 34px; width: 34px; height: 34px; border-radius: 9px; }
-#btn-prev .pw-icon { transform: rotate(90deg); }
-#btn-next .pw-icon { transform: rotate(-90deg); }
+body[data-dock="right"] #btn-prev .pw-icon { transform: rotate(90deg); }
+body[data-dock="right"] #btn-next .pw-icon { transform: rotate(-90deg); }
 .stage .wheel { flex: 1 1 auto; width: 100%; height: auto; min-height: 240px; }
 body[data-dock="right"] .stage .wheel { width: 100%; height: auto; align-self: stretch; }
 body[data-dock="top"] .stage { flex-direction: row; }
@@ -342,8 +342,6 @@ body[data-dock="right"][data-drawer="collapsed"][data-mode="mini"] .top-bar,
 body[data-dock="right"][data-drawer="collapsed"][data-mode="mini"] .stage { display: none; }
 
 /* v0.9.1：轮盘铺满中间区域，箭头紧贴轮盘，卡片加宽好读 */
-#btn-next .pw-icon { transform: rotate(90deg); }
-#btn-prev .pw-icon { transform: rotate(90deg); }
 .stage { justify-content: center; gap: 4px; }
 .stage .wheel { flex: 1 1 auto; height: auto; min-height: 320px; }
 .wheel-node { max-width: 200px; min-height: 38px; padding: 6px 11px; border-radius: 11px; }
@@ -390,10 +388,20 @@ body[data-dock="top"] .main .search-area { padding: 6px 10px 0; }
 body[data-dock="top"] .stage { flex-direction: row; }
 body[data-dock="top"] .stage-tabs { flex-direction: column; padding: 0 4px; }
 body[data-dock="top"] .stage .wheel { height: 100%; width: auto; flex: 1 1 auto; min-height: 0; }
-body[data-dock="top"][data-mode="mini"] .stage { align-items: flex-end; }
-body[data-dock="top"][data-mode="mini"] .stage-tabs { align-self: flex-start; }
-body[data-dock="top"][data-mode="mini"] .stage .wheel { height: 48px; min-height: 48px; }
-body[data-dock="top"][data-mode="mini"] .stage-arrow { align-self: flex-end; margin-bottom: 7px; }
+body[data-dock="top"][data-mode="mini"] .stage-toolbar .stage-tabs { flex-direction: row; }
+body[data-dock="top"][data-mode="mini"] .stage {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 34px;
+  grid-template-rows: 48px;
+  column-gap: 12px;
+  align-items: end;
+}
+body[data-dock="top"][data-mode="mini"] #btn-prev { grid-column: 1; grid-row: 1; }
+body[data-dock="top"][data-mode="mini"] #btn-next { grid-column: 3; grid-row: 1; }
+body[data-dock="top"][data-mode="mini"] .stage .wheel {
+  grid-column: 2; grid-row: 1; width: 100%; min-width: 0; height: 48px; min-height: 48px;
+}
+body[data-dock="top"][data-mode="mini"] .stage-arrow { margin-bottom: 7px; }
 
 /* 放大态：窗口接近全屏，但仍然是同一套轮盘界面（不是关系全图） */
 body[data-mode="full"] .graph-view { display: none; }
@@ -570,7 +578,7 @@ body[data-mode="full"] .stage {
 }
 body[data-mode="full"] .stage-toolbar { width: 100%; }
 body[data-dock="top"][data-mode="mini"] .stage-toolbar { width: auto; flex: 0 0 auto; }
-body[data-dock="top"][data-mode="mini"] .stage-toolbar .stage-tabs { flex-direction: column; }
+body[data-dock="top"][data-mode="mini"] .stage-toolbar .stage-tabs { flex-direction: row; }
 body[data-mode="full"] #library-grid:not([hidden]) {
   flex: 1 1 auto; display: grid; align-content: start; overflow: auto;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 1px;

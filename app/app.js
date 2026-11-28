@@ -957,11 +957,51 @@
     }
     return ready;
   }
+  function verifyCompactWheel() {
+    const saved = {
+      index: state.index, selectedId: state.selectedId, dock: state.dock,
+      viewMode: state.viewMode, bodyDock: document.body.getAttribute('data-dock'),
+      bodyMode: document.body.getAttribute('data-mode')
+    };
+    try {
+      state.dock = 'top'; state.viewMode = 'mini';
+      document.body.setAttribute('data-dock', 'top');
+      document.body.setAttribute('data-mode', 'mini');
+      state.index = { ...(saved.index || {}), projects: Array.from({ length: 12 }, (_, i) => ({
+        id: 'compact-' + i, name: 'compact-' + i, kind: 'project', description: '横版回归',
+        absPath: 'C:/compact/' + i, techStack: []
+      })) };
+      state.selectedId = 'compact-5';
+      renderWheel();
+      const nodes = [...document.querySelectorAll('.wheel-node')];
+      const arrows = [...document.querySelectorAll('.stage-arrow')];
+      const tabs = document.querySelector('.stage-tabs');
+      const stage = document.querySelector('.stage');
+      const rect = (element) => element.getBoundingClientRect();
+      const overlaps = (a, b) => !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+      const stageRect = rect(stage);
+      return nodes.length === 5 && getComputedStyle(stage).display === 'grid' &&
+        arrows.every((arrow) => getComputedStyle(arrow.querySelector('.pw-icon')).transform === 'none') &&
+        nodes.every((node) => {
+          const r = rect(node);
+          return r.left >= stageRect.left && r.right <= stageRect.right &&
+            r.top >= stageRect.top && r.bottom <= stageRect.bottom &&
+            !overlaps(r, rect(tabs)) && arrows.every((arrow) => !overlaps(r, rect(arrow)));
+        });
+    } catch { return false; }
+    finally {
+      Object.assign(state, saved);
+      document.body.setAttribute('data-dock', saved.bodyDock);
+      document.body.setAttribute('data-mode', saved.bodyMode);
+      renderAll();
+    }
+  }
   PW.selfTest = function () {
     const readiness = verifyFullLibrary();
     const checks = {
       iconsMounted: !!document.querySelector('.pw-sprite symbol'),
       splitRailsReady: !!document.querySelector('.rail-left') && !!document.querySelector('.rail-right'),
+      compactWheelReady: verifyCompactWheel(),
       domReady: ['#wheel', '#card', '#search', '#drag-handle']
         .every((s) => !!$(s)),
       bridgeReady: !!PW.bridge,

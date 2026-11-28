@@ -22,7 +22,8 @@
     const empty = el.querySelector('.wheel-empty');
     if (empty) empty.remove();
     const idx = Math.max(0, list.findIndex((p) => p.id === selectedId));
-    const count = Math.min(MAX_VISIBLE, list.length);
+    const vertical = document.body.getAttribute('data-dock') === 'right';
+    const count = Math.min(vertical ? MAX_VISIBLE : 5, list.length);
     const half = Math.floor(count / 2);
     const visible = [], ids = new Set();
     for (let k = -half; k <= half && visible.length < count; k++) {
@@ -53,9 +54,8 @@
       node.querySelector('.wheel-label').textContent = v.p.name;
       const depth = Math.abs(v.k);
       // opacity 只用于存在性过渡与选中/禁用态，不写常驻中间值（H 门禁）
-      const vertical = document.body.getAttribute('data-dock') === 'right';
-      // 竖向时按可用高度铺开间距，让齿轮占满中间的整段竖栏
-      let step = STEP_PX;
+      // 竖向按可用高度铺开；横版限制为 5 个节点，避免侵入分类和箭头。
+      let step = vertical ? STEP_PX : 104;
       if (vertical) {
         const avail = (el.clientHeight || 520) - 120;
         step = Math.max(56, Math.min(84, Math.round(avail / MAX_VISIBLE)));
