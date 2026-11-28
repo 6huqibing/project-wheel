@@ -6,8 +6,8 @@
 
 前往 [Releases](https://github.com/6huqibing/project-wheel/releases/latest) 下载 Windows 版本：
 
-- **便携版**：下载后无需解压，直接双击 `项目轮盘-1.0.0-x64-portable.exe` 运行，无需安装。
-- **安装版**：双击 `项目轮盘-1.0.0-x64-setup.exe`，按向导安装。
+- **便携版**：下载后无需解压，直接双击 `项目轮盘-1.0.1-x64-portable.exe` 运行，无需安装。
+- **安装版**：双击 `项目轮盘-1.0.1-x64-setup.exe`，按向导安装。
 
 ### 多平台与移动安装
 
@@ -25,7 +25,7 @@
 在 PowerShell 中进入下载目录，计算安装包的 SHA256：
 
 ```powershell
-Get-FileHash .\项目轮盘-1.0.0-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\项目轮盘-1.0.1-x64-setup.exe -Algorithm SHA256
 ```
 
 将输出值与 Release 页面公布的 SHA256 值逐字符比较（不区分大小写）；便携版将文件名换成对应的 `portable.exe`。两者一致才表示文件与发布者公布的内容相同。SHA256 用于完整性校验，不代表代码签名或发布者身份认证。

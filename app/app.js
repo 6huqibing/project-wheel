@@ -643,6 +643,7 @@
   PW.selfTest = function () {
     const checks = {
       iconsMounted: !!document.querySelector('.pw-sprite symbol'),
+      splitRailsReady: !!document.querySelector('.rail-left') && !!document.querySelector('.rail-right'),
       domReady: ['#wheel', '#card', '#search', '#drag-handle']
         .every((s) => !!$(s)),
       bridgeReady: !!PW.bridge,

@@ -9,7 +9,10 @@ body {
 [hidden] { display: none !important; }
 .pw-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .pw-icon { display: inline-block; vertical-align: -0.18em; flex: 0 0 auto; }
-#app { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; }
+#app {
+  position: relative; width: 100%; height: 100%; display: grid;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+}
 button { font: inherit; }
 
 .icon-btn {
@@ -287,6 +290,8 @@ body[data-dock="right"] .settings { width: 224px; right: 8px; }
 }
 
 /* 只在 mini 态隐藏主体；full 放大态由 JS 控制悬浮标识隐显 */
+body[data-dock="right"][data-drawer="collapsed"][data-mode="mini"] .rail,
+body[data-dock="right"][data-drawer="collapsed"][data-mode="mini"] .main,
 body[data-dock="right"][data-drawer="collapsed"][data-mode="mini"] .mini-bar,
 body[data-dock="right"][data-drawer="collapsed"][data-mode="mini"] .card,
 body[data-dock="right"][data-drawer="collapsed"][data-mode="mini"] .status-bar,
@@ -348,13 +353,15 @@ body[data-dock="right"][data-drawer="collapsed"][data-mode="mini"] .stage { disp
 /* v0.9.2：间距收紧一点，齿轮更像一轮 */
 
 /* ===== v0.10：按钮条（右栏=顶部一行 / 横条=最左竖排）+ 中间两档轮盘 ===== */
-.rail { flex: 0 0 auto; background: var(--surface); -webkit-app-region: drag; }
+.rail { grid-column: 1; grid-row: 1; background: var(--surface); -webkit-app-region: drag; }
+.rail-left { justify-self: start; }
+.rail-right { justify-self: end; }
 .rail button { -webkit-app-region: no-drag; }
 body[data-dock="right"] .rail { padding: 8px 10px 6px; border-bottom: 1px solid var(--border); }
 body[data-dock="right"] .rail .top-actions { display: flex; align-items: center; gap: 6px; }
 body[data-dock="right"] .rail .icon-btn { flex: 1 1 0; min-width: 0; height: 34px; min-height: 34px; border-radius: 9px; }
 
-.main { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.main { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .main .search-area { flex: 0 0 auto; padding: 8px 10px 0; }
 .stage-tabs { display: flex; gap: 4px; justify-content: center; padding: 6px 0 2px; }
 .stage-tab {
@@ -365,12 +372,18 @@ body[data-dock="right"] .rail .icon-btn { flex: 1 1 0; min-width: 0; height: 34p
 .stage-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .wheel-node.is-skill { border-style: dashed; }
 
-/* 顶部横条：按钮条变成最左边的一竖排，横向不占高度 */
-body[data-dock="top"] #app { flex-direction: row; align-items: stretch; }
+/* 顶部横条：左右双边栏，避免 180px 高度下按钮被裁切 */
+body[data-dock="top"] #app {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+}
 body[data-dock="top"] .rail {
   display: flex; align-items: center; justify-content: center;
   padding: 6px; border-right: 1px solid var(--border);
 }
+body[data-dock="top"] .rail-left { grid-column: 1; grid-row: 1; }
+body[data-dock="top"] .rail-right { grid-column: 3; grid-row: 1; border-right: 0; border-left: 1px solid var(--border); }
+body[data-dock="top"] .main { grid-column: 2; grid-row: 1; }
 body[data-dock="top"] .rail .top-actions { display: flex; flex-direction: column; gap: 6px; }
 body[data-dock="top"] .rail .icon-btn { width: 34px; height: 34px; min-width: 34px; min-height: 34px; border-radius: 9px; }
 body[data-dock="top"] .main .search-area { padding: 6px 10px 0; }

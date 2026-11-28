@@ -10,16 +10,19 @@
 <body data-mode="mini" data-dock="right" data-theme="light">
 <div id="app">
 
-  <!-- 按钮条：右侧竖栏时在顶部一行；顶部横条时变成最左边的竖排，不占横向高度 -->
-  <aside class="rail">
-    <div class="top-actions" role="toolbar" aria-label="顶部操作">
+  <aside class="rail rail-left">
+    <div class="top-actions" role="toolbar" aria-label="视图操作">
       <button id="btn-expand" class="icon-btn" data-icon="ri-maximize-line" data-size="18" aria-label="放大整个界面" title="放大"></button>
       <button id="btn-collapse" class="icon-btn" data-icon="ri-minimize-line" data-size="18" aria-label="收起贴边" title="收起"></button>
       <button id="btn-theme" class="icon-btn" data-icon="ri-moon-line" data-size="18" aria-label="切换主题" title="切换主题"></button>
       <button id="btn-dock" class="icon-btn" data-icon="ri-layout-grid-line" data-size="18" aria-label="切到顶部或切到右侧" title="切到顶部 / 切到右侧"></button>
+      <span id="dock-text" hidden></span>
+    </div>
+  </aside>
+  <aside class="rail rail-right">
+    <div class="top-actions" role="toolbar" aria-label="应用操作">
       <button id="btn-settings" class="icon-btn" data-icon="ri-settings-3-line" data-size="18" aria-label="打开设置" title="设置"></button>
       <button id="btn-quit" class="icon-btn icon-quit" data-icon="ri-close-line" data-size="18" aria-label="关闭应用" title="关闭"></button>
-      <span id="dock-text" hidden></span>
     </div>
   </aside>
 
