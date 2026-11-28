@@ -113,6 +113,19 @@ test('project bundle omits credential files and secret-like content', (t) => {
   assert.match(strFromU8(archive['START-HERE.md']), /敏感|凭证/);
 });
 
+test('project bundle accepts canonical temp paths through system-linked ancestors', (t) => {
+  const base = fixture(t);
+  const realRoot = path.join(base, 'real');
+  const root = path.join(realRoot, 'project');
+  write(path.join(root, 'README.md'), '# Temp project\n');
+  const linkedRoot = path.join(base, 'linked');
+  assert.equal(linkDir(realRoot, linkedRoot), true);
+  const project = makeProject(root);
+  project.absPath = path.join(linkedRoot, 'project');
+  const bundle = createProjectBundle(project);
+  assert.deepEqual(bundle.files.sort(), ['README.md', 'package.json']);
+});
+
 test('project bundle rejects a stale manifest before creating bytes', (t) => {
   const root = fixture(t);
   const file = write(path.join(root, 'main.js'), 'original\n');

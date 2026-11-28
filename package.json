@@ -57,6 +57,7 @@
     "directories": {
       "output": "release"
     },
+    "electronDist": "node_modules/electron/dist",
     "files": [
       "main.js",
       "preload.js",
