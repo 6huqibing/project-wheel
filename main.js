@@ -6,12 +6,15 @@
 const { app, BrowserWindow, ipcMain, clipboard, shell, screen, dialog } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const { scanRoots } = require('./lib/scanner');
 const { discoverRoots } = require('./lib/discover');
 const { loadIndex, saveIndex, resolveEngine, search, emptyIndex, ERRORS } = require('./lib/store');
 const { collectFiles, validateManifest, renderPayload } = require('./lib/payload');
 const { searchGitHub, GitHubError } = require('./lib/github');
 const { cleanTempPayloads } = require('./lib/temp-payloads');
+const { createProjectBundle } = require('./lib/project-bundle');
+const { loadSkills, addGitHubSkill, removeSkill, mergeSkills } = require('./lib/skill-library');
 const { isTrustedSender, validateConfigPatch, isIndexedPath,
   isGitHubRepositoryUrl } = require('./lib/ipc-policy');
 
@@ -114,6 +117,30 @@ function applyBounds() {
 function cleanTemp(force) {
   return cleanTempPayloads(tempDir(), tempRegistry, { force, ttlMs: TEMP_TTL_MS });
 }
+function ensurePayloadTempDir() {
+  const base = path.resolve(app.getPath('temp'));
+  const target = path.resolve(tempDir());
+  fs.mkdirSync(base, { recursive: true });
+  let stat;
+  try { stat = fs.lstatSync(target); }
+  catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    fs.mkdirSync(target, { recursive: true, mode: 0o700 });
+    stat = fs.lstatSync(target);
+  }
+  const expectedReal = path.join(fs.realpathSync(base), path.basename(target));
+  if (stat.isSymbolicLink() || !stat.isDirectory() || path.relative(expectedReal, fs.realpathSync(target)) !== '') {
+    throw Object.assign(new Error('临时目录不能是符号链接、junction 或越界路径'), { code: 'TEMP_DIR_UNSAFE' });
+  }
+  fs.chmodSync(target, 0o700);
+  return target;
+}
+function removePartialPayload(file) {
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isSymbolicLink() && stat.isFile()) fs.unlinkSync(file);
+  } catch { /* 创建失败时尽力清理，不掩盖原始错误 */ }
+}
 function preflightScanRoots(roots) {
   const validRoots = [];
   const errors = [];
@@ -137,7 +164,17 @@ function preflightScanRoots(roots) {
 }
 function currentIndex() {
   if (!indexCache) indexCache = loadIndex(dataDir());
-  return indexCache;
+  return mergeSkills(indexCache, dataDir());
+}
+function searchableIndex(index) {
+  return {
+    ...index,
+    skills: index.skills.map((skill) => skill.id && skill.id.startsWith('github:') ? {
+      ...skill,
+      contentSample: [skill.contentSample, skill.id, skill.url, (skill.topics || []).join(' '), skill.source]
+        .filter(Boolean).join(' ')
+    } : skill)
+  };
 }
 function trusted(handler) {
   return (event, ...args) => {
@@ -189,7 +226,7 @@ handle('index:scan', (_e, args) => {
   saveIndex(dataDir(), idx);
   indexCache = idx;
   return {
-    ok: true, index: idx, engine: resolveEngine(),
+    ok: true, index: currentIndex(), engine: resolveEngine(),
     ...(errors.length ? { errors, invalidRoots, warnings } : {})
   };
 });
@@ -216,13 +253,23 @@ handle('index:autodiscover', (_e, args) => {
   saveIndex(dataDir(), idx);
   indexCache = idx;
   return {
-    ok: true, added: found.roots.length, roots: validRoots, index: idx,
+    ok: true, added: found.roots.length, roots: validRoots, index: currentIndex(),
     ...(errors.length ? { errors, invalidRoots, warnings } : {}),
     discovery: { stats: found.stats, scope: found.scope, home: found.home },
     engine: resolveEngine()
   };
 });
-handle('index:search', (_e, query) => search(currentIndex(), query));
+handle('index:search', (_e, query) => search(searchableIndex(currentIndex()), query));
+handle('skill:list', () => ({ ok: true, skills: loadSkills(dataDir()) }));
+handle('skill:add-github', (_e, repo) => {
+  const skill = addGitHubSkill(dataDir(), repo);
+  return { ok: true, skill, index: currentIndex() };
+});
+handle('skill:remove', (_e, id) => {
+  if (typeof id !== 'string' || !id.trim() || id.length > 200) throw new Error('非法技能 ID');
+  const removed = removeSkill(dataDir(), id);
+  return { ok: true, removed, index: currentIndex() };
+});
 handle('repo:open', async (_e, target) => {
   if (!isGitHubRepositoryUrl(target)) throw new Error('只能打开 GitHub 公开仓库页面');
   await shell.openExternal(target);
@@ -269,6 +316,46 @@ handle('payload:render', (_e, args) => {
     totalChars: rendered.totalChars, truncated: rendered.truncated,
     truncatedReason: rendered.truncatedReason, truncatedFiles: rendered.truncatedFiles,
     omittedFiles: rendered.omittedFiles, loadedFiles: rendered.loadedFiles
+  };
+});
+
+handle('project:export', (_e, args) => {
+  const projectId = args && args.projectId;
+  const project = currentIndex().projects.find((entry) => entry.id === projectId);
+  if (!project) throw new Error(`未找到项目：${projectId}`);
+  const bundle = createProjectBundle(project);
+  const dir = ensurePayloadTempDir();
+  const file = path.join(dir, `bundle-${Date.now()}-${crypto.randomBytes(8).toString('hex')}.zip`);
+  let fd;
+  let created = false;
+  try {
+    fd = fs.openSync(file, 'wx', 0o600);
+    created = true;
+    fs.writeFileSync(fd, bundle.bytes);
+    fs.chmodSync(file, 0o600);
+  } catch (error) {
+    if (fd !== undefined) { try { fs.closeSync(fd); } catch { /* ignore */ } }
+    if (created) removePartialPayload(file);
+    throw error;
+  }
+  try { fs.closeSync(fd); } catch { /* ignore */ }
+  try {
+    const stat = fs.lstatSync(file);
+    if (stat.isSymbolicLink() || !stat.isFile() || stat.size !== bundle.bytes.byteLength ||
+        path.relative(fs.realpathSync(dir), fs.realpathSync(file)) !== path.basename(file)) {
+      throw new Error('项目包写入校验失败');
+    }
+  } catch (error) {
+    removePartialPayload(file);
+    throw error;
+  }
+  const expiresAt = Date.now() + TEMP_TTL_MS;
+  tempRegistry.set(file, expiresAt);
+  shell.showItemInFolder(file);
+  return {
+    ok: true, path: file, expiresAt, bytes: bundle.bytes.byteLength,
+    files: bundle.files, omittedFiles: bundle.omittedFiles,
+    omittedReasons: bundle.omittedReasons
   };
 });
 

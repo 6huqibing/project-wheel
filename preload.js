@@ -5,9 +5,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 const VALID_FMT = Object.freeze(['brief', 'standard', 'full']);
 const INVOKE = new Set([
   'config:get', 'config:set', 'app:paths', 'app:quit', 'app:versions',
-  'index:read', 'index:scan', 'index:autodiscover', 'index:search', 'payload:render', 'github:search', 'repo:open',
+  'index:read', 'index:scan', 'index:autodiscover', 'index:search', 'payload:render', 'project:export', 'github:search', 'repo:open',
   'clipboard:write', 'temp:clean', 'folder:open', 'window:set-mode', 'window:set-dock',
-  'window:set-drawer', 'app:pick-dir'
+  'window:set-drawer', 'app:pick-dir', 'skill:add-github', 'skill:remove', 'skill:list'
 ]);
 contextBridge.exposeInMainWorld('wheelAPI', {
   isElectron: true,

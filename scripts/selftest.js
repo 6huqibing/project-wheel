@@ -119,13 +119,21 @@ try {
     icons.includes('Remix Icon License v1.0') && !icons.includes('Apache-2.0'));
 
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  check('运行时零图标依赖', !pkg.dependencies || Object.keys(pkg.dependencies).length === 0);
+  check('运行时仅 ZIP 非图标依赖',
+    Object.keys(pkg.dependencies || {}).length === 1 && typeof pkg.dependencies.fflate === 'string');
   check('remixicon 仅在 devDependencies', !!(pkg.devDependencies && pkg.devDependencies.remixicon));
   const jsText = ['main.js', 'preload.js', path.join('app', 'app.js'), path.join('app', 'bridge.js')]
     .map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
   check('autoPaste 无程序化置 true 路径', !/autoPaste\s*[:=]\s*true/.test(jsText));
   check('默认载荷档位显式声明为 brief',
     /DEFAULT_FMT\s*=\s*'brief'/.test(fs.readFileSync(path.join(ROOT, 'main.js'), 'utf8')));
+  const appSource = fs.readFileSync(path.join(ROOT, 'app', 'app.js'), 'utf8');
+  check('fullLibraryReady 全屏卡片自检落地',
+    /fullLibraryReady/.test(appSource) && /library-grid/.test(appSource));
+  check('addLocalReady 本地添加自检落地',
+    /addLocalReady/.test(appSource) && /btn-add-local/.test(appSource));
+  check('githubSkillReady 技能管理自检落地',
+    /githubSkillReady/.test(appSource) && /github-skill-toggle/.test(appSource));
 } catch (e) {
   check('自检执行无异常', false, e.stack || e.message);
 } finally {

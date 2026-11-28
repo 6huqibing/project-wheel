@@ -35,15 +35,22 @@
       <div id="search-results" class="search-results" hidden></div>
     </div>
 
-    <!-- 中间：齿轮轮盘（项目 / 技能 两档） -->
-    <main class="stage">
+    <!-- 分类工具栏常驻；缩小为齿轮轮盘，放大为从左到右、可滚动换行的卡片网格 -->
+    <div class="stage-toolbar">
       <div class="stage-tabs" role="tablist" aria-label="轮盘分类">
         <button id="tab-projects" class="stage-tab is-active" role="tab" aria-selected="true">项目</button>
         <button id="tab-skills" class="stage-tab" role="tab" aria-selected="false">技能</button>
         <button id="tab-github" class="stage-tab" role="tab" aria-selected="false">GitHub</button>
       </div>
+      <div class="local-add-controls">
+        <button id="btn-add-local" class="btn" type="button" hidden><span data-icon="ri-add-line" data-size="16"></span>添加本地项目</button>
+        <span id="local-add-status" class="local-add-status" aria-live="polite"></span>
+      </div>
+    </div>
+    <main class="stage">
       <button id="btn-prev" class="icon-btn stage-arrow" data-icon="ri-arrow-left-line" data-size="18" aria-label="上一个项目" title="上一个"></button>
       <div id="wheel" class="wheel" role="listbox" aria-label="项目齿轮轮盘"></div>
+      <div id="library-grid" class="library-grid" role="listbox" aria-label="项目卡片列表" hidden></div>
       <button id="btn-next" class="icon-btn stage-arrow" data-icon="ri-arrow-right-line" data-size="18" aria-label="下一个项目" title="下一个"></button>
     </main>
 
@@ -57,6 +64,8 @@
           </select>
           <button id="github-back" class="btn" type="button">返回项目</button>
           <button id="github-open" class="btn" disabled>打开选中仓库</button>
+          <button id="github-skill-toggle" class="btn" type="button" disabled>添加为技能</button>
+          <span id="github-skill-status" class="github-skill-status" aria-live="polite">选择仓库后可添加为技能</span>
         </div>
       </div>
       <div id="github-status" class="github-status">输入关键词开始实时搜索。</div>
@@ -82,6 +91,10 @@
         </select>
         <button id="btn-copy" class="icon-btn" data-icon="ri-file-copy-line" data-size="18" aria-label="复制项目卡片" title="复制项目卡片"></button>
         <button id="btn-folder" class="icon-btn" data-icon="ri-folder-open-line" data-size="18" aria-label="打开项目所在文件夹" title="打开项目所在文件夹"></button>
+      </div>
+      <div class="bundle-controls">
+        <button id="btn-export" class="btn bundle-export" type="button" data-state="idle" aria-describedby="bundle-status">导出项目包</button>
+        <span id="bundle-status" class="bundle-status" aria-live="polite">源码 ZIP 快照 · 导出后拖入 AI 对话栏</span>
       </div>
       <div id="card-payload" class="payload-status" aria-live="polite">载荷未生成</div>
       <button id="drag-handle" class="drag-handle" draggable="true" role="button" tabindex="0" aria-label="把项目文本拖到 AI 对话窗口">

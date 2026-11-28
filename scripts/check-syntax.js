@@ -7,13 +7,14 @@ const ROOT = path.join(__dirname, '..');
 const FILES = [
   'main.js', 'preload.js',
   'lib/scanner.js', 'lib/discover.js', 'lib/store.js', 'lib/payload.js', 'lib/icon.js',
-  'lib/github.js', 'lib/ipc-policy.js', 'lib/temp-payloads.js',
+  'lib/github.js', 'lib/ipc-policy.js', 'lib/temp-payloads.js', 'lib/project-bundle.js',
+  'lib/skill-library.js',
   'app/app.js', 'app/bridge.js', 'app/wheel.js', 'app/graph.js', 'app/icons.js',
   'site/app.js', 'site/github-search.js', 'site/wheel-window.js', 'site/sw.js',
   'site/app.test.js', 'site/github-search.test.js', 'site/wheel-window.test.js', 'site/pwa.test.js',
   'scripts/gen-icons.js', 'scripts/generate-icon.js', 'scripts/check-syntax.js', 'scripts/selftest.js',
   'scripts/test-github.js', 'scripts/test-ipc-policy.js', 'scripts/test-scanner-security.js',
-  'scripts/test-temp-payloads.js',
+  'scripts/test-temp-payloads.js', 'scripts/test-project-bundle.js', 'scripts/test-skill-library.js',
   'scripts/gate.js', 'scripts/probe-discovery.js', 'scripts/build-single-file.js',
   'scripts/build-package.js', 'scripts/verify-package.js', 'scripts/build-portable.js'
 ];

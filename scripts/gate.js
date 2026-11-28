@@ -12,14 +12,16 @@ const UI_FILES = [
   'main.js', 'preload.js', 'app/index.html', 'app/styles.css', 'app/tokens.css',
   'app/app.js', 'app/bridge.js', 'app/wheel.js', 'app/graph.js', 'app/icons.js',
   'lib/scanner.js', 'lib/discover.js', 'lib/store.js', 'lib/payload.js', 'lib/icon.js',
-  'lib/github.js', 'lib/ipc-policy.js', 'lib/temp-payloads.js'
+  'lib/github.js', 'lib/ipc-policy.js', 'lib/temp-payloads.js', 'lib/project-bundle.js',
+  'lib/skill-library.js'
 ];
 const ALL_FILES = UI_FILES.concat([
   'scripts/gen-icons.js', 'scripts/check-syntax.js', 'scripts/selftest.js', 'scripts/gate.js',
   'scripts/probe-discovery.js', 'scripts/build-single-file.js', 'scripts/build-package.js',
   'scripts/verify-package.js', 'scripts/build-portable.js', 'scripts/generate-icon.js',
   'scripts/test-github.js', 'scripts/test-ipc-policy.js', 'scripts/test-scanner-security.js',
-  'scripts/test-temp-payloads.js', 'site/app.test.js', 'site/github-search.test.js',
+  'scripts/test-temp-payloads.js', 'scripts/test-project-bundle.js', 'scripts/test-skill-library.js',
+  'site/app.test.js', 'site/github-search.test.js',
   'site/wheel-window.test.js', 'site/pwa.test.js', 'site/sw.js'
 ]);
 const checks = [];
@@ -87,7 +89,10 @@ ck('图标许可按本机 License 原文', icons.includes('Remix Icon License v1
 
 // 运行时零图标依赖
 const pkg = JSON.parse(read('package.json') || '{}');
-ck('dependencies 零图标库', !pkg.dependencies || Object.keys(pkg.dependencies).length === 0);
+ck('生产依赖仅非图标 ZIP 库 fflate', (() => {
+  const names = Object.keys(pkg.dependencies || {});
+  return names.length === 1 && names[0] === 'fflate';
+})(), JSON.stringify(pkg.dependencies || {}));
 ck('devDependencies 显式白名单 remixicon', !!(pkg.devDependencies && pkg.devDependencies.remixicon));
 
 // 契约安全
@@ -132,6 +137,17 @@ ck('默认停靠右侧全高竖向面板（非顶部横条）',
 ck('右侧展开/收起均为屏幕全高（非居中胶囊）',
   /dock === 'right'[\s\S]{0,260}wa\.height/.test(read('main.js')) &&
   !/right:0; top:50%/.test(read('app/styles.css')));
+ck('全屏统一卡片网格且隐藏轮盘与箭头',
+  /id="library-grid"/.test(read('app/index.html')) &&
+  /body\[data-mode="full"\][^{]*#wheel/.test(read('app/styles.css')) &&
+  /body\[data-mode="full"\][^{]*\.stage-arrow/.test(read('app/styles.css')));
+ck('本地项目与 GitHub 技能操作通道齐备',
+  ['app:pick-dir', 'skill:add-github', 'skill:remove', 'skill:list']
+    .every((channel) => read('main.js').includes(channel) && read('preload.js').includes(channel)) &&
+  /btn-add-local/.test(read('app/index.html')) && /github-skill-toggle/.test(read('app/index.html')));
+ck('三项新能力纳入渲染自检',
+  ['fullLibraryReady', 'addLocalReady', 'githubSkillReady']
+    .every((name) => read('app/app.js').includes(name)));
 
 const ok = checks.every((c) => c.ok);
 console.log('GATE_JSON=' + JSON.stringify({

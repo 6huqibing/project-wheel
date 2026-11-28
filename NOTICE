@@ -10,6 +10,9 @@
 
 第三方运行时
 ------------
+项目 ZIP 导出功能使用 fflate，采用 MIT License。
+许可原文见 LICENSES/fflate.txt，并随应用一同打包。
+
 Windows 安装包和便携版包含 Electron 及其依赖。Electron 采用 MIT License，
 其依赖保留各自许可证。Electron、Chromium 及相关依赖的许可证文本随应用
 资源打包，安装版可在安装目录的 resources 文件夹中查看；便携版可在便携

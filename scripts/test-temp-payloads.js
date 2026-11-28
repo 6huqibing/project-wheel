@@ -8,6 +8,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
 const { pathToFileURL } = require('node:url');
+const { unzipSync, strFromU8 } = require('fflate');
 
 const ROOT = path.resolve(__dirname, '..');
 const MAIN_FILE = path.join(ROOT, 'main.js');
@@ -62,6 +63,7 @@ async function loadMain({ root, fsImpl = fs }) {
   const trustedFrame = { url: pathToFileURL(path.join(ROOT, 'app', 'index.html')).href };
   const messages = [];
   const clipboardWrites = [];
+  const shownItems = [];
   const event = {
     senderFrame: trustedFrame,
     sender: {
@@ -109,7 +111,7 @@ async function loadMain({ root, fsImpl = fs }) {
       }
     },
     clipboard: { writeText(text) { clipboardWrites.push(text); } },
-    shell: {},
+    shell: { showItemInFolder(target) { shownItems.push(target); } },
     screen: { getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1920, height: 1080 } }) },
     nativeImage: { createFromDataURL() { return {}; } },
     dialog: {}
@@ -156,6 +158,7 @@ async function loadMain({ root, fsImpl = fs }) {
     events,
     messages,
     clipboardWrites,
+    shownItems,
     event,
     invoke(channel, args) {
       const handler = handlers.get(channel);
@@ -194,6 +197,46 @@ test('TTL cleanup removes only stale card markdown files by mtime', (t) => {
   assert.equal(fs.existsSync(unrelated), true);
   assert.equal(fs.existsSync(otherExtension), true);
   assert.equal(fs.statSync(path.join(temp, 'card-directory.md')).isDirectory(), true);
+});
+
+test('TTL cleanup recognizes stale bundle ZIP files and preserves fresh or unrelated files', (t) => {
+  const root = fixture(t);
+  const temp = path.join(root, 'project-wheel-payloads');
+  const now = Date.UTC(2026, 10, 28, 12);
+  const stale = writeFile(path.join(temp, 'bundle-stale.zip'), 'zip');
+  const boundary = writeFile(path.join(temp, 'bundle-boundary.zip'), 'zip');
+  const fresh = writeFile(path.join(temp, 'bundle-fresh.zip'), 'zip');
+  const unrelated = writeFile(path.join(temp, 'archive.zip'), 'zip');
+  const wrongName = writeFile(path.join(temp, 'bundle-not-zip.txt'), 'text');
+  fs.mkdirSync(path.join(temp, 'bundle-directory.zip'));
+  fs.utimesSync(stale, new Date(now - TTL_MS - 1000), new Date(now - TTL_MS - 1000));
+  fs.utimesSync(boundary, new Date(now - TTL_MS), new Date(now - TTL_MS));
+  fs.utimesSync(fresh, new Date(now), new Date(now));
+
+  const removed = cleaner()(temp, new Map(), { now, ttlMs: TTL_MS });
+
+  assert.equal(removed, 2);
+  assert.equal(fs.existsSync(stale), false);
+  assert.equal(fs.existsSync(boundary), false);
+  assert.equal(fs.existsSync(fresh), true);
+  assert.equal(fs.existsSync(unrelated), true);
+  assert.equal(fs.existsSync(wrongName), true);
+  assert.equal(fs.statSync(path.join(temp, 'bundle-directory.zip')).isDirectory(), true);
+});
+
+test('forced cleanup handles registered card and bundle payloads together', (t) => {
+  const root = fixture(t);
+  const temp = path.join(root, 'project-wheel-payloads');
+  const now = Date.UTC(2026, 10, 28, 12);
+  const card = writeFile(path.join(temp, 'card-active.md'));
+  const bundle = writeFile(path.join(temp, 'bundle-active.zip'), 'zip');
+  const registry = new Map([[card, now + TTL_MS], [bundle, now + TTL_MS]]);
+
+  assert.equal(cleaner()(temp, registry, { now }), 0);
+  assert.equal(cleaner()(temp, registry, { force: true, now }), 2);
+  assert.equal(registry.size, 0);
+  assert.equal(fs.existsSync(card), false);
+  assert.equal(fs.existsSync(bundle), false);
 });
 
 test('forced cleanup handles registry and disk without deleting unrelated paths', (t) => {
@@ -264,6 +307,25 @@ test('payload symlinks are neither followed nor unregistered', (t) => {
     linked = false;
   }
   if (!linked) return t.skip('file symlinks are unavailable');
+  const registry = new Map([[link, 0]]);
+
+  assert.equal(cleaner()(temp, registry, { force: true }), 0);
+  assert.equal(fs.lstatSync(link).isSymbolicLink(), true);
+  assert.equal(fs.readFileSync(target, 'utf8'), 'keep');
+  assert.equal(registry.has(link), true);
+});
+
+test('bundle ZIP symlinks are neither followed nor unregistered', (t) => {
+  const root = fixture(t);
+  const temp = path.join(root, 'project-wheel-payloads');
+  const target = writeFile(path.join(root, 'outside.zip'), 'keep');
+  fs.mkdirSync(temp, { recursive: true });
+  const link = path.join(temp, 'bundle-link.zip');
+  try { fs.symlinkSync(target, link); }
+  catch (error) {
+    if (!['EPERM', 'EACCES'].includes(error.code)) throw error;
+    return t.skip('file symlinks are unavailable');
+  }
   const registry = new Map([[link, 0]]);
 
   assert.equal(cleaner()(temp, registry, { force: true }), 0);
@@ -411,4 +473,179 @@ test('top dock uses a compact 960 by 180 content area', async (t) => {
 
   assert.equal(result.dock, 'top');
   assert.deepEqual(main.windows[0].contentSize, { width: 960, height: 180 });
+});
+
+test('project:export requests private directory and file permissions', async (t) => {
+  const root = fixture(t);
+  const project = makeProject(path.join(root, 'projects'), 'private-export');
+  const modes = { mkdir: [], open: [], chmod: [] };
+  const fsImpl = {
+    ...fs,
+    mkdirSync(file, options) { modes.mkdir.push(options && options.mode); return fs.mkdirSync(file, options); },
+    openSync(file, flags, mode) { modes.open.push(mode); return fs.openSync(file, flags, mode); },
+    chmodSync(file, mode) { modes.chmod.push(mode); return fs.chmodSync(file, mode); }
+  };
+  const main = await loadMain({ root, fsImpl });
+  const scanned = main.invoke('index:scan', { roots: [project], maxDepth: 3 });
+  const result = main.invoke('project:export', { projectId: scanned.index.projects[0].id });
+  assert.equal(result.ok, true);
+  assert.ok(modes.mkdir.includes(0o700));
+  assert.ok(modes.open.includes(0o600));
+  assert.ok(modes.chmod.includes(0o700) && modes.chmod.includes(0o600));
+});
+
+test('project:export creates a ZIP, registers TTL, and opens its folder', async (t) => {
+  const root = fixture(t);
+  const project = makeProject(path.join(root, 'projects'), 'export-project');
+  writeFile(path.join(project, 'src', 'main.js'), 'console.log("export");\n');
+  const main = await loadMain({ root });
+  const scanned = main.invoke('index:scan', { roots: [project], maxDepth: 3 });
+  const projectId = scanned.index.projects[0].id;
+  const before = Date.now();
+
+  const result = main.invoke('project:export', { projectId });
+  const archive = unzipSync(fs.readFileSync(result.path));
+
+  assert.equal(result.ok, true);
+  assert.equal(path.dirname(result.path), path.join(main.temp, 'project-wheel-payloads'));
+  assert.match(path.basename(result.path), /^bundle-.+\.zip$/);
+  assert.equal(result.bytes, fs.statSync(result.path).size);
+  assert.ok(result.expiresAt >= before + TTL_MS && result.expiresAt <= Date.now() + TTL_MS);
+  assert.ok(result.files.includes('src/main.js'));
+  assert.match(strFromU8(archive['START-HERE.md']), /项目源码快照/);
+  assert.equal(strFromU8(archive['project/src/main.js']), 'console.log("export");\n');
+  assert.deepEqual(main.shownItems, [result.path]);
+
+  const cleaned = main.invoke('temp:clean');
+  assert.ok(cleaned.removed >= 1);
+  assert.equal(fs.existsSync(result.path), false);
+});
+
+test('project:export rejects unknown projects without creating or opening a file', async (t) => {
+  const root = fixture(t);
+  const main = await loadMain({ root });
+
+  assert.throws(() => main.invoke('project:export', { projectId: 'missing' }), /未找到项目/);
+  assert.equal(fs.existsSync(path.join(main.temp, 'project-wheel-payloads')), false);
+  assert.deepEqual(main.shownItems, []);
+});
+
+test('project:export rejects stale manifests without creating or opening a file', async (t) => {
+  const root = fixture(t);
+  const project = makeProject(path.join(root, 'projects'), 'stale-export');
+  const main = await loadMain({ root });
+  const scanned = main.invoke('index:scan', { roots: [project], maxDepth: 3 });
+  fs.appendFileSync(path.join(project, 'README.md'), '\nchanged\n');
+
+  assert.throws(() => main.invoke('project:export', {
+    projectId: scanned.index.projects[0].id
+  }), (error) => error.code === 'INDEX_STALE');
+  assert.equal(fs.existsSync(path.join(main.temp, 'project-wheel-payloads')), false);
+  assert.deepEqual(main.shownItems, []);
+});
+
+test('project:export does not delete an existing file when exclusive creation collides', async (t) => {
+  const root = fixture(t);
+  const project = makeProject(path.join(root, 'projects'), 'collision-export');
+  let raced = false;
+  const fsImpl = {
+    ...fs,
+    openSync(file, flags) {
+      if (!raced && flags === 'wx') {
+        raced = true;
+        fs.writeFileSync(file, 'existing payload');
+      }
+      return fs.openSync(file, flags);
+    }
+  };
+  const main = await loadMain({ root, fsImpl });
+  const scanned = main.invoke('index:scan', { roots: [project], maxDepth: 3 });
+
+  assert.throws(() => main.invoke('project:export', {
+    projectId: scanned.index.projects[0].id
+  }), (error) => error.code === 'EEXIST');
+  assert.equal(raced, true);
+  const files = fs.readdirSync(path.join(main.temp, 'project-wheel-payloads'));
+  assert.equal(files.length, 1);
+  assert.equal(fs.readFileSync(path.join(main.temp, 'project-wheel-payloads', files[0]), 'utf8'), 'existing payload');
+  assert.deepEqual(main.shownItems, []);
+});
+
+test('project:export refuses a symlinked payload directory', async (t) => {
+  const root = fixture(t);
+  const project = makeProject(path.join(root, 'projects'), 'safe-export');
+  const outside = path.join(root, 'outside-temp');
+  const tempPayloads = path.join(root, 'app-temp', 'project-wheel-payloads');
+  fs.mkdirSync(outside, { recursive: true });
+  fs.mkdirSync(path.dirname(tempPayloads), { recursive: true });
+  if (!directoryLink(outside, tempPayloads)) return t.skip('directory links are unavailable');
+  const main = await loadMain({ root });
+  const scanned = main.invoke('index:scan', { roots: [project], maxDepth: 3 });
+
+  assert.throws(() => main.invoke('project:export', {
+    projectId: scanned.index.projects[0].id
+  }), /临时目录/);
+  assert.deepEqual(fs.readdirSync(outside), []);
+  assert.deepEqual(main.shownItems, []);
+});
+
+const githubRepo = {
+  id: 'owner/ipc-skill', fullName: 'owner/ipc-skill', name: 'ipc-skill',
+  description: 'IPC 持久化技能用途', url: 'https://github.com/owner/ipc-skill',
+  stars: 12, forks: 3, language: 'JavaScript', topics: ['ipc-persistence-topic']
+};
+
+function customSkillIds(result) {
+  return result.index.skills.filter((skill) => skill.id === 'github:owner/ipc-skill').map((skill) => skill.id);
+}
+
+test('GitHub skill IPC persists, lists, merges into every index path, and searches metadata', async (t) => {
+  const root = fixture(t);
+  const project = makeProject(path.join(root, 'projects'), 'ipc-project');
+  const main = await loadMain({ root });
+  assert.deepEqual(plain(main.invoke('skill:list').skills), []);
+
+  const added = main.invoke('skill:add-github', githubRepo);
+  assert.equal(added.ok, true);
+  assert.equal(added.skill.id, 'github:owner/ipc-skill');
+  assert.deepEqual(plain(main.invoke('skill:list').skills), [added.skill]);
+  const storage = JSON.parse(fs.readFileSync(path.join(main.userData, 'project-wheel', 'skills.json'), 'utf8'));
+  assert.deepEqual(storage, [added.skill]);
+
+  assert.deepEqual(customSkillIds(main.invoke('index:read')), [added.skill.id]);
+  assert.deepEqual(customSkillIds(main.invoke('index:scan', { roots: [project], maxDepth: 3 })), [added.skill.id]);
+  assert.deepEqual(customSkillIds(main.invoke('index:autodiscover', { home: root })), [added.skill.id]);
+  for (const query of ['github:owner/ipc-skill', 'IPC 持久化', 'github.com', 'ipc-persistence-topic', 'GitHub 技能']) {
+    const found = main.invoke('index:search', query).skills.map((skill) => skill.id);
+    assert.equal(found.includes(added.skill.id), true, `metadata query should match: ${query}`);
+  }
+
+  const reloaded = await loadMain({ root });
+  assert.deepEqual(plain(reloaded.invoke('skill:list').skills), [added.skill]);
+});
+
+test('GitHub skill removal updates persisted skills and all merged index views', async (t) => {
+  const root = fixture(t);
+  const project = makeProject(path.join(root, 'projects'), 'remove-project');
+  const main = await loadMain({ root });
+  const added = main.invoke('skill:add-github', githubRepo).skill;
+
+  const removed = main.invoke('skill:remove', added.id);
+  assert.equal(removed.ok, true);
+  assert.equal(removed.removed, true);
+  assert.deepEqual(plain(main.invoke('skill:list').skills), []);
+  assert.deepEqual(customSkillIds(main.invoke('index:read')), []);
+  assert.deepEqual(customSkillIds(main.invoke('index:scan', { roots: [project], maxDepth: 3 })), []);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(main.userData, 'project-wheel', 'skills.json'), 'utf8')), []);
+  assert.equal(main.invoke('skill:remove', added.id).removed, false);
+});
+
+test('GitHub skill IPC rejects untrusted senders and non-GitHub repositories', async (t) => {
+  const root = fixture(t);
+  const main = await loadMain({ root });
+  const handler = main.handlers.get('skill:add-github');
+  assert.equal(typeof handler, 'function');
+  assert.throws(() => handler({ senderFrame: {}, sender: { mainFrame: {} } }, githubRepo), /非应用主页面/);
+  assert.throws(() => main.invoke('skill:add-github', { ...githubRepo, url: 'https://evil.example/repo' }), /GitHub/);
+  assert.deepEqual(plain(main.invoke('skill:list').skills), []);
 });

@@ -309,6 +309,17 @@ test('validateManifest 拒绝通过 junction 越界的记录', (t) => {
   assert.match(result.reason, /边界/);
 });
 
+test('buildManifest excludes credentials and secret-like content', (t) => {
+  const root = fixture(t);
+  write(path.join(root, '.env'), 'TOKEN=super-secret\n');
+  write(path.join(root, '.env.example'), 'TOKEN=replace-me\n');
+  write(path.join(root, 'service-account.json'), '{"private_key":"-----BEGIN PRIVATE KEY-----"}');
+  write(path.join(root, 'safe.json'), '{"name":"safe"}');
+  write(path.join(root, 'private-notes.md'), '-----BEGIN RSA PRIVATE KEY-----\nsecret\n-----END RSA PRIVATE KEY-----');
+  const entries = scanner.buildManifest(root, fs.realpathSync(root));
+  assert.deepEqual(entries.map((entry) => entry.rel).sort(), ['.env.example', 'safe.json']);
+});
+
 test('validateManifest 仍接受根目录内的新鲜记录', (t) => {
   const root = fixture(t);
   const file = write(path.join(root, 'safe.txt'), 'safe');

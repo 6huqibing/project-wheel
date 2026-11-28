@@ -1,6 +1,6 @@
 {
   "name": "project-wheel",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "本地项目轮盘：项目与技能轮盘、GitHub 免登录搜索、跨应用拖拽",
   "main": "main.js",
@@ -47,6 +47,9 @@
         }
       }
     }
+  },
+  "dependencies": {
+    "fflate": "0.8.3"
   },
   "build": {
     "appId": "com.6huqibing.projectwheel",
