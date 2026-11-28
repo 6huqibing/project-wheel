@@ -171,6 +171,24 @@ kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: 
 #open-repo { margin-top: 8px; }
 .detail-note { margin: 9px 0 0; color: var(--site-muted); text-align: center; font-size: 9px; }
 
+.download-section { margin-top: 22px; padding: 28px; border: 1px solid var(--line); border-radius: var(--site-radius); background: color-mix(in srgb, var(--site-surface) 72%, transparent); }
+.download-heading { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; margin-bottom: 20px; }
+.download-heading .roadmap-label { font-size: 11px; }
+.download-heading h2 { font-size: 20px; letter-spacing: -.02em; }
+.download-heading p { margin: 5px 0 0; color: var(--site-muted); font-size: 12px; }
+.download-all { color: var(--site-accent); font-size: 12px; white-space: nowrap; }
+.download-all:hover { text-decoration: underline; text-underline-offset: 4px; }
+.download-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 10px; }
+.download-card { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 11px; padding: 14px; border: 1px solid var(--control-border); border-radius: 13px; background: var(--panel-strong); transition: transform calc(180ms * var(--site-motion, 1)), border-color calc(180ms * var(--site-motion, 1)); }
+.download-card:hover { transform: translateY(-2px); border-color: var(--site-accent); }
+.download-card:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 3px; }
+.download-card.is-featured { border-color: var(--site-accent); background: var(--soft-accent); }
+.download-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--soft-accent); color: var(--site-accent); }
+.download-card strong { display: block; font-size: 13px; font-weight: 600; }
+.download-card small { display: block; margin-top: 3px; color: var(--site-muted); font-size: 12px; }
+.download-card b { color: var(--site-accent); font-size: 11px; letter-spacing: .08em; }
+.download-note { margin: 16px 0 0; color: var(--site-muted); font-size: 12px; }
+
 .roadmap-strip { display: grid; grid-template-columns: 1fr 70px 1fr 70px 1fr; align-items: center; gap: 20px; margin: 22px 0 0; padding: 24px 30px; border: 1px solid var(--line); border-radius: var(--site-radius); background: color-mix(in srgb, var(--site-surface) 55%, transparent); }
 .roadmap-strip > div:not(.roadmap-line) { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: baseline; }
 .roadmap-label { grid-row: span 2; align-self: start; padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--site-accent); font-size: 8px; letter-spacing: .1em; }
@@ -198,6 +216,8 @@ kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: 
   .button-copy { grid-column: 3; grid-row: 2 / span 2; width: auto; margin: 0; }
   .detail-note { grid-column: 3; }
   .roadmap-strip { grid-template-columns: 1fr 30px 1fr 30px 1fr; gap: 10px; padding: 22px; }
+  .download-heading { grid-template-columns: auto minmax(0, 1fr); }
+  .download-all { grid-column: 2; }
 }
 
 @media (max-width: 760px) {
@@ -219,6 +239,10 @@ kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; color: 
   .button-copy { width: 100%; }
   .roadmap-strip { grid-template-columns: 1fr; gap: 18px; }
   .roadmap-line { width: 100%; }
+  .download-section { padding: 20px; }
+  .download-heading { grid-template-columns: 1fr; gap: 10px; }
+  .download-all { grid-column: 1; }
+  .download-grid { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

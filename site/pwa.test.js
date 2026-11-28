@@ -135,6 +135,21 @@ test('manifest has install metadata and matching 192/512 PNG icons', () => {
   }
 });
 
+test('site exposes direct 1.1.0 downloads for every supported platform', () => {
+  const assets = [
+    'project-wheel-1.1.0-windows-setup.exe',
+    'project-wheel-1.1.0-windows-portable.zip',
+    'project-wheel-1.1.0-macos-arm64.dmg',
+    'project-wheel-1.1.0-linux-x86_64.AppImage',
+    'project-wheel-1.1.0-source.zip'
+  ];
+  for (const asset of assets) {
+    assert.ok(indexHtml.includes(`https://github.com/6huqibing/project-wheel/releases/download/v1.1.0/${asset}`), asset);
+  }
+  assert.match(indexHtml, /下载项目轮盘 1\.1\.0/);
+  assert.match(indexHtml, /Android、iOS 与 HarmonyOS/);
+});
+
 test('index exposes install metadata and registers only on HTTPS or localhost', () => {
   assert.match(indexHtml, /<link rel="manifest" href="\.\/manifest\.webmanifest">/);
   assert.match(indexHtml, /<meta name="theme-color" content="#08111f">/);
